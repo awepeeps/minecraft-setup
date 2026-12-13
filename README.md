@@ -45,7 +45,7 @@ Never merge the private repository's history into this one.
   and its release-specific chat settings must be reviewed separately.
 - Plugins pinned by exact version or source commit **plus the SHA-256 of the jar**,
   and verified before install.
-- Verified backups, a guarded disposable-test world reset, and a maintenance report.
+- Verified backups, a hand-run guarded reset for a disposable test world, and a maintenance report.
 
 ## Quick start
 

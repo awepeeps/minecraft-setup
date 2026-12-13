@@ -1,18 +1,19 @@
 # Guarded test-world reset
 
 `automation/daily-reset.sh` wipes the world of a **disposable test server** and
-reopens it, giving it a fresh world each run. It is designed to be safe against a
-live server: it self-expires, takes a verified pre-wipe backup, and refuses to
-change anything if a check fails.
+reopens it with a fresh world. Run it by hand; nothing here schedules it. It is
+designed to fail closed on a disposable test server: it stops itself after a set
+date, takes a verified pre-wipe backup, and refuses to change anything if a check
+fails.
 
 > Never point this at a live season world. A live server keeps its world; the
 > reset is for rehearsing the whitelist, Bedrock, plugin and upgrade flows.
 
 ## Safety properties
 
-- **Self-expiring.** `RESET_UNTIL` is the date after which the job no-ops. On and
+- **Date-limited.** `RESET_UNTIL` is the date after which the job no-ops. On and
   after that date it exits before touching the state directory, server files or
-  Docker. This prevents a test wipe from "forgetting" to stop.
+  Docker, so even a hand-run mistake after the rehearsal window changes nothing.
 - **Hard pre-wipe backup.** With `PREWIPE_BACKUP=1` (the default) it runs
   `backup.sh` under the same lifecycle lock and aborts the wipe if the backup
   fails. Never set it to 0 against real data.
@@ -95,10 +96,12 @@ boot-recovery job to leave the server stopped. Re-enable it with
 `automation/recovery-gate.sh enable`. Use it before an intentional stop so a
 scheduled recovery does not race you.
 
-## Scheduling
+## It is manual on purpose
 
-Run the reset from a systemd user timer with an explicit timezone and
-`Persistent=false`, on the host (not as an MCSManager console task — it needs to
-manage Docker and instance files). Schedule the backup timers around it. See
-[backups.md](backups.md) for the unit pattern; use the same `SERVER_DIR`,
-`CONTAINER`, `STATE_DIR` and panel ids.
+Do **not** schedule this engine. Run it by hand, in a quiet window, only against a
+disposable test world: a scheduled wipe is one careless restart away from erasing a
+world someone cares about. This
+template ships no timer for it. Schedule the **backups** instead; see
+[backups.md](backups.md) for the unit pattern, and use the same `SERVER_DIR`,
+`CONTAINER`, `STATE_DIR` and panel ids when you run the engine by hand. The host,
+not the panel, runs it, because it needs to manage Docker and instance files.

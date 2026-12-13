@@ -5,7 +5,7 @@ Configuration comes from the environment:
   BACKUP_ROOT        default /srv/minecraft/backups
   BACKUP_TIMEZONE    default UTC
   MAINTENANCE_UNITS  space-separated systemd user units, default
-                     "mc-backup-test mc-backup-live mc-daily-reset"
+                     "mc-backup-test mc-backup-live"
 """
 import datetime as dt
 import os
@@ -16,7 +16,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 TIMEZONE = os.environ.get('BACKUP_TIMEZONE', 'UTC')
-UNITS = os.environ.get('MAINTENANCE_UNITS', 'mc-backup-test mc-backup-live mc-daily-reset').split()
+UNITS = os.environ.get('MAINTENANCE_UNITS', 'mc-backup-test mc-backup-live').split()
 
 
 def backup_health(root, now):
