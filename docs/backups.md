@@ -84,6 +84,8 @@ Environment=SERVER_DIR=/srv/minecraft/instances/<instance-data>
 Environment=CONTAINER=minecraft
 Environment=BACKUP_ROOT=/srv/minecraft/backups
 Environment=BACKUP_TIMEZONE=Etc/UTC
+Environment=BACKUP_PHASE=test
+Environment=RESET_UNTIL=2030-01-01
 ExecStart=/usr/bin/bash /srv/minecraft/setup/automation/backup-scheduled.sh
 ```
 
@@ -115,7 +117,7 @@ reads backup privacy/coverage and the last result of the configured systemd unit
 externally.
 
 ```bash
-BACKUP_ROOT=/srv/minecraft/backups MAINTENANCE_UNITS="mc-backup-test mc-backup-live mc-daily-reset" \
+BACKUP_ROOT=/srv/minecraft/backups MAINTENANCE_UNITS="mc-backup-test mc-backup-live" \
   bash automation/maintenance-report.sh
 ```
 

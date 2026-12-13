@@ -3,7 +3,7 @@
 # disposable server under the shared lifecycle lock, after a verified pre-wipe
 # backup, and reopens the MCSManager-managed instance afterward.
 #
-# Never run this against a live season world. It self-expires on RESET_UNTIL so
+# Never run this against a live season world. It stops itself after RESET_UNTIL so
 # the test phase cannot "forget" to stop.
 #
 # Environment (see .env.example):

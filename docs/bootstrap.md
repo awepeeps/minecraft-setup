@@ -287,8 +287,8 @@ on first boot (do not replace the whole file):
 - [ ] Panel ports 23333/24444 are LAN/VPN only and not forwarded.
 - [ ] At least one backup has been produced, verified, and test-restored.
 - [ ] The whitelist flow, the Bedrock flow, and a rejected-join are all rehearsed.
-- [ ] `automation` scripts run under systemd user units with explicit environment;
-      the schedules are in your timezone.
+- [ ] The backup scripts run under systemd user units with explicit environment and
+      a timezone; the reset engine is hand-run and has no unit.
 
 ## WSL2 note
 

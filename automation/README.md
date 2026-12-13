@@ -20,7 +20,7 @@ without Docker, network, or a live server.
 | `build-chestcleaner.sh` | Builds chestcleaner from its pinned commit and verifies the jar against the manifest. |
 | `build-bluemap-compass.sh` | Builds bluemap-compass from its pinned commit and verifies the jar. |
 | `build-spawn-kit.sh` | Builds spawn-kit (test-only) from its pinned commit and verifies the jar. |
-| `daily-reset.sh` | Guarded, self-expiring disposable-test world reset under the lifecycle lock. See `../docs/world-reset.md`. |
+| `daily-reset.sh` | Guarded, date-limited world reset for a disposable test world, run by hand under the lifecycle lock. See `../docs/world-reset.md`. |
 | `bluemap-spawn-view.py` | Points each BlueMap map at the fresh world spawn and enforces the inhabited-time policy after a reset (`--check` reports, `--apply` edits atomically). Reads `world/level.dat` (gzip NBT) and fails closed. See `../docs/bluemap.md`. |
 | `whitelist-check.sh` | Read-only verify that the mounted `server.properties` still enforces `white-list`/`enforce-whitelist`. Fails closed (exit 1 when off, 2 on bad input). See `../docs/whitelist.md`. |
 | `mcsm-start.js` | Reopens a saved MCSManager instance through the panel's own lifecycle API (used by the reset). Never prints config values. |
@@ -45,7 +45,7 @@ bash automation/run-tests.sh
 - `test-install-plugins.sh` — a local HTTP stub serves fixture jars; checks
   install, dry-run, digest mismatch, placeholder skip, `STRICT`, non-https
   rejection and unsafe names.
-- `test-daily-reset.sh` — reset safety gates: expiry, pre-wipe backup, lock,
+- `test-daily-reset.sh` — reset safety gates: date limit, pre-wipe backup, lock,
   symlink/hardlink refusal, seed rotation, Spawn Kit preloading, BlueMap purge
   acknowledgment, the warn-only spawn-view step, whitelist enforcement, and
   MCSManager reopen.

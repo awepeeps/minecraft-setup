@@ -16,29 +16,30 @@ An external Bedrock service or test must not take precedence over local service
 availability or recovery.
 
 All jobs that can stop, replace, copy, restore, or otherwise mutate the server
-must coordinate through one shared lifecycle lock. This includes reset, backup,
-restore, upgrades, and any scheduled test. A job must acquire the lock before
+must coordinate through one shared lifecycle lock. This includes reset rehearsals, backup,
+restore, upgrades, and any scripted test. A job must acquire the lock before
 it inspects or changes lifecycle state, and must release it on every exit path.
 If the lock cannot be acquired, the job must stop without changing the instance.
 
-## Daily reset and backup gates
+## Backup gates and reset rehearsals
 
 Use the instance's configured time zone (including its daylight-saving
-transitions) for the daily schedule. The times below are **examples**; choose your
+transitions) for scheduled work. The times below are **examples**; choose your
 own and keep them in private deployment configuration:
 
-- At **an early time (example: 03:45)**, take a backup for the daily test/reset
-  window. It must complete and pass its configured integrity checks before the
-  test begins.
-- At **the reset time (example: 04:00)**, the test-world reset first takes its own
-  verified pre-wipe backup. A missing, failed, incomplete, or unverifiable backup
-  is a hard precondition failure: stop the run and do not wipe or reset anything.
-- At **the live-backup time (example: 05:45)**, take the daily live-season backup
-  once the configured cutover date has arrived. Before that date this job does
-  nothing. Date gates switch the backup schedule and expire the test wipe; they do
-  not perform a world cutover, restore, or season launch automatically.
+- At **an early time (example: 05:45)**, take the scheduled backup for the active
+  phase (test before the cutoff, live on or after it). It must complete and pass
+  its configured integrity checks.
+- A **reset rehearsal is not a scheduled job.** It is a hand-run action on a
+  disposable test world, taken in a quiet window with explicit authorization, and
+  the world-reset guide deliberately ships no timer for it. The reset takes its
+  own verified pre-wipe backup first; a missing, failed, incomplete or
+  unverifiable backup is a hard precondition failure, so nothing is wiped.
+- Backups are the only part of this policy that runs on a schedule. A date gate
+  switches a backup phase or expires a test-only allowance; it never performs a
+  world cutover, restore or season launch on its own.
 
-During a disposable-world rehearsal, run the installed backup and reset services
+During a disposable-world rehearsal, run the backup and the reset by hand
 with explicit authorization to wipe that sandbox. Verify a fresh world seed,
 preserved whitelist/operators and plugin settings, reset POIs, and post-start
 game rules. Verify the pre-wipe archive separately in an isolated restore.
