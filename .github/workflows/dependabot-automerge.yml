@@ -1,10 +1,9 @@
 name: Dependabot labels
 
 on:
-  # Dependabot-triggered pull_request runs get a read-only token, so labeling and
-  # auto-merge need the base-repository context. This job never checks out code and
-  # only runs for the Dependabot actor.
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  # GitHub blocks pull_request_target in public repositories. A Dependabot run gets
+  # a read-only token by default; the job's permissions below raise it.
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
