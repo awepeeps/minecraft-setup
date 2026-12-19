@@ -14,9 +14,9 @@
 #   webroot:            bluemap/web
 #   logfile:            <instance-data>/plugins/BlueMap/webserver.log
 #   port:               8100
-#   max-zoom-distance:  512              # matches player view-distance 10
+#   max-zoom-distance:  5000             # owner decision 2026-12-19: whole stored map visible
 #   hires-slider:       min 0, default 160, max 160
-#   lowres-slider:      min 0, default 160, max 160
+#   lowres-slider:      min 0, default 2000, max 5000
 #
 # TODO: BlueMap's generated file may use placeholders (${webroot}, ${logfile}).
 # Resolve them to concrete paths so the webserver does not fail to start.
