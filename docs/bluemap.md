@@ -9,12 +9,14 @@ behind a reverse proxy with TLS) until you have decided to expose it.
   confirms a Java Edition license, and allows BlueMap to download and use
   Mojang's client resources for map textures. BlueMap cannot render without
   those resources. Review the statement BlueMap prints before accepting it.
-- `plugins/BlueMap/webapp.conf`: port **8100**, with hires/lowres slider
-  **min 0 / default 160 / max 160** and `max-zoom-distance: 512`. These are
-  template values; confirm the exact key names against your BlueMap version's
-  generated file (**TODO** — see `config/plugins/BlueMap/webapp.conf.template`).
-- `max-zoom-distance: 512` matches player `view-distance 10`; it limits how far
-  the 3D viewer can zoom out. It does not change Minecraft chunk delivery.
+- `plugins/BlueMap/webapp.conf`: port **8100**, with hires slider
+  **min 0 / default 160 / max 160**, lowres slider **min 0 / default 2000 /
+  max 5000** and `max-zoom-distance: 5000` (owner decision 2026-12-19, so players
+  can see the whole stored map). These are template values; confirm the exact key
+  names against your BlueMap version's generated file (**TODO** — see
+  `config/plugins/BlueMap/webapp.conf.template`).
+- `max-zoom-distance: 5000` limits how far the 3D viewer can zoom out. It does
+  not change Minecraft chunk delivery.
 - Resolve the generated `webapp.conf` placeholders (`${webroot}`, `${logfile}`)
   to concrete paths so the built-in webserver starts.
 - Publish port 8100/tcp on the instance and restart/recreate it from the panel.
@@ -44,7 +46,7 @@ only the chunks a client actually received. At `simulation-distance=8`
 128-block radius, so the drawn radius around where people spent time cannot
 shrink below that without lowering `simulation-distance` further. Minecraft's
 `view-distance=10` is independent: it still controls how far a client receives
-chunks and still matches the 160-block web-viewer draw cap below.
+chunks. The hires web-viewer draw cap below (160 blocks) still matches it.
 
 This is a **map-render threshold**, not an exact record of what a client saw:
 nearby time can qualify a chunk, while client visibility and render timing are

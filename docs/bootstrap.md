@@ -230,8 +230,8 @@ supports your version. A preview build may be needed when no stable release does
 Merge the templates in `config/plugins/` into the plugin files that are generated
 on first boot (do not replace the whole file):
 
-- BlueMap: `core.conf` (accept the download), `webapp.conf` (port `8100`, slider
-  `0/160/160`, `max-zoom-distance: 512`), and each map file
+- BlueMap: `core.conf` (accept the download), `webapp.conf` (port `8100`, hires slider
+  `0/160/160`, lowres slider `0/2000/5000`, `max-zoom-distance: 5000`), and each map file
   (`min-inhabited-time: 1200`; see [bluemap.md](bluemap.md) for why 1200 rather
   than a small value). The reset re-points each map's `start-pos` at the fresh
   world spawn on its own (`automation/bluemap-spawn-view.py`).
