@@ -15,9 +15,11 @@ an archive into a public repository.
 1. confirms the exact host directory is bind-mounted into the container at
    `DATA_DEST` (`/data`) and that the container is running,
 2. acquires the shared lifecycle lock (so it cannot overlap a reset),
-3. broadcasts, runs `save-off`, flushes saves, archives the world and the
-   explicitly allowlisted plugin data,
-4. always attempts `save-on` again on every exit path,
+3. broadcasts, runs `save-off`, flushes saves, takes consistent copies of the
+   live plugin databases, and archives the world, the required server state and
+   the explicitly allowlisted plugin data,
+4. always attempts `save-on` again on every exit path (three tries), and leaves a
+   marker so the next run repairs world saving if this one was killed,
 5. validates the archive and only then publishes it atomically,
 6. rotates daily and weekly archives.
 
@@ -30,6 +32,24 @@ BACKUP_ROOT=/srv/minecraft/backups \
 Retention keeps the newest archive from each of `KEEP_DAILY` (default 7) distinct
 dates and `KEEP_WEEKLY` (default 4) distinct ISO weeks. The timestamp uses
 `BACKUP_TIMEZONE`.
+
+## Required state
+
+A backup fails, rather than silently leaving something out, when any of these is
+missing: `whitelist.json`, `ops.json`, `banned-players.json`,
+`banned-ips.json`, `bukkit.yml`, `spigot.yml`, `commands.yml`,
+`config/paper-global.yml` and `config/paper-world-defaults.yml`. When the plugin
+is installed, the same applies to the Floodgate key and config, the LuckPerms
+config and its H2 or SQLite database, and the CoreProtect config and SQLite
+database. MCXboxBroadcast config and history are included when present, as is
+BlueMap's `data/pluginState.json`. The archive's `backup-metadata.txt` lists what
+is required.
+
+Databases are copied while the server runs by `snapshot-live-state.py`
+(`python3` is required). A stable copy of an H2 file is not proof that it opens,
+so the metadata records `snapshot_verified=no`; run `verify-h2-snapshot.py` on an
+extracted copy to prove it (it needs Docker, a local Java image and an H2 jar). `SNAPSHOT_TIMEOUT` (default 120 seconds) bounds each
+copy, so allow a scheduled unit enough stop time for it and the `save-on` retries.
 
 ## Verifying an archive
 
@@ -44,7 +64,10 @@ bash automation/backup-verify.sh /srv/minecraft/backups/daily/world-YYYYMMDD-HHM
 
 It rejects traversal, links and special files, requires `world/level.dat` and
 non-empty region data for every dimension, and then extracts. This proves archive
-integrity and safe extraction; it is **not** a boot test.
+integrity and safe extraction; it is **not** a boot test. It also checks that
+every required member the archive declares is present. An archive made before
+those declarations fails; `--allow-legacy` inspects it without calling it
+verified.
 
 The default plugin-data scope includes the BlueMap Compass and Spawn Kit data
 directories, plus only `plugins/Essentials/config.yml`,
@@ -57,17 +80,11 @@ private key: keep it in the backup (losing it re-prompts every Bedrock player)
 but never in Git. Keep `.env`'s `PLUGIN_DATA_DIRS` and `PLUGIN_DATA_PATHS` aligned
 with `backup-verify.sh`; the verifier refuses unexpected plugin files.
 
-The default allowlist does not include BlueMap Offline Player Markers. If you
-change its settings from the published template defaults, add only
-`plugins/BlueMapOfflinePlayerMarkers/config.yml` to `PLUGIN_DATA_PATHS` for both
-backup and verification. Its `cachedPlayerNames.json` is derived data and need
-not be backed up; Minecraft world player-data files remain the source of truth
-for saved locations. Player identities and positions are private. BlueMap's
-freeze state is in `<BLUEMAP_DATA>/pluginState.json`, with the data directory
-selected by `core.data`; the current stock plugin-path allowlist does not capture
-it. A deployment using frozen terrain batches must explicitly preserve that
-single state file in its private backup and verifier, or re-freeze all maps
-before exposing the viewer after restore.
+The default scope also includes BlueMap Offline Player Markers' `config.yml`.
+Its `cachedPlayerNames.json` is derived data and is not backed up. Player
+identities and positions are private. BlueMap's freeze state is captured only
+from `<SERVER_DIR>/data/pluginState.json` (`core.data: "data"`); with another
+`core.data` value, preserve that file yourself.
 
 ## Scheduling
 

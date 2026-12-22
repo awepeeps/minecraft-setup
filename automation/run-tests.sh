@@ -13,6 +13,9 @@ run() {
 }
 
 run bash "$HERE/test-backup.sh"
+run bash "$HERE/test-backup-verify.sh"
+run python3 "$HERE/test-snapshot-live-state.py"
+run python3 "$HERE/test-verify-h2-snapshot.py"
 run bash "$HERE/test-install-plugins.sh"
 run bash "$HERE/test-daily-reset.sh"
 run bash "$HERE/test-whitelist-check.sh"

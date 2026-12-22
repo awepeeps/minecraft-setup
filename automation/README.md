@@ -13,8 +13,9 @@ without Docker, network, or a live server.
 
 | Script | Purpose |
 |---|---|
-| `backup.sh` | Live-safe backup: verifies the mount, locks, `save-off`/flush, archives the world plus allowlisted plugin data (Essentials config/per-player userdata, Geyser config and NetherNet identity key), validates, publishes atomically, rotates 7 daily / 4 weekly. |
-| `backup-verify.sh` | Offline integrity, allowlisted plugin-path safety, and extraction check of one archive (or the newest). |
+| `backup.sh` | Live-safe backup: verifies the mount, locks, `save-off`/flush, archives the world, required server state (whitelist, ops, bans, Paper policy, and installed Floodgate/LuckPerms/CoreProtect data) and allowlisted plugin data, validates, publishes atomically, rotates 7 daily / 4 weekly. |
+| `backup-verify.sh` | Offline integrity, allowlisted plugin-path safety, required-member and extraction check of one archive (or the newest). |
+| `snapshot-live-state.py` / `verify-h2-snapshot.py` | Consistent copy of a live SQLite or H2 database; optional offline proof that an H2 copy opens. |
 | `backup-scheduled.sh` | Phase gate around `backup.sh`: runs only in the active test/live phase, otherwise no-ops before touching Docker or storage. |
 | `install-plugins.sh` | Downloads a manifest's pinned jars, verifies each SHA-256, and copies them into `plugins/`. Skips placeholders and non-jar (source-built) entries. |
 | `build-chestcleaner.sh` | Builds chestcleaner from its pinned commit and verifies the jar against the manifest. |
@@ -42,6 +43,7 @@ bash automation/run-tests.sh
 ```
 
 - `test-backup.sh` — backup, verify, retention and phase-gate mocks.
+- `test-backup-verify.sh`, `test-snapshot-live-state.py`, `test-verify-h2-snapshot.py` — verifier and database-copy checks (the H2 cases skip unless Docker, `H2_TEST_IMAGE` and `H2_TEST_JAR` are available).
 - `test-install-plugins.sh` — a local HTTP stub serves fixture jars; checks
   install, dry-run, digest mismatch, placeholder skip, `STRICT`, non-https
   rejection and unsafe names.
