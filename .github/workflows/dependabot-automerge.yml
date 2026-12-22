@@ -46,7 +46,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr edit "$PR" --repo "$REPO" --add-label major-update
+        run: |
+          set -euo pipefail
+          # An older head may have left native auto-merge or `automerge` on.
+          gh pr merge "$PR" --repo "$REPO" --disable-auto >/dev/null 2>&1 || true
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/automerge" >/dev/null 2>&1 || true
+          gh pr edit "$PR" --repo "$REPO" --add-label major-update
 
       - name: Enable native squash auto-merge on a public minor or patch update
         if: steps.classify.outputs.major != 'true' && github.event.repository.private == false
