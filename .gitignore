@@ -47,3 +47,6 @@ Thumbs.db
 
 # Lefthook per-machine overrides. Never committed and never used by agents (C7.11).
 lefthook-local.yml
+
+# Geyser extension runtime state (Xbox Live auth tokens, Bedrock XUID history).
+plugins/*/extensions/
