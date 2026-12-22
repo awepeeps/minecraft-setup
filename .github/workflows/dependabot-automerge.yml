@@ -25,36 +25,61 @@ jobs:
       checks: read
       statuses: read
     steps:
-      - name: Classify the update
-        id: classify
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          set -euo pipefail
-          major=false
-          range="$(printf '%s\n' "$TITLE" | sed -nE 's/.* from ([0-9][0-9.]*) to ([0-9][0-9.]*).*/\1 \2/p')"
-          if [ -n "$range" ]; then
-            old="${range%% *}"
-            new="${range##* }"
-            if [ "${old%%.*}" != "${new%%.*}" ]; then major=true; fi
-          fi
-          echo "major=$major" >> "$GITHUB_OUTPUT"
-
-      - name: Label a major update
-        if: steps.classify.outputs.major == 'true'
+      # Nothing stays armed from an older head while this one is classified.
+      - name: Turn native auto-merge off
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # An older head may have left native auto-merge or `automerge` on.
           gh pr merge "$PR" --repo "$REPO" --disable-auto >/dev/null 2>&1 || true
+          armed="$(gh pr view "$PR" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+          [ "$armed" = false ]
+
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+
+      # `safe` needs the whole update and every dependency in it to be minor or
+      # patch. A failed metadata step leaves it `unknown`.
+      - name: Classify the update
+        id: classify
+        if: ${{ !cancelled() }}
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          set -euo pipefail
+          kind="$(jq -rn --arg all "$UPDATE_TYPE" --arg deps "$DEPENDENCIES" '
+            ["version-update:semver-minor", "version-update:semver-patch"] as $ok
+            | (($deps | fromjson?) // []) as $list
+            | if $all == "version-update:semver-major"
+                or any($list[]; .updateType == "version-update:semver-major") then "major"
+              elif ($ok | index($all)) != null and ($list | length) > 0
+                and all($list[]; .updateType as $type | ($ok | index($type)) != null) then "safe"
+              else "unknown" end')"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+
+      - name: Hold anything that is not minor or patch
+        if: ${{ !cancelled() && steps.classify.outputs.kind != 'safe' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          KIND: ${{ steps.classify.outputs.kind }}
+        run: |
+          set -euo pipefail
+          if [ "$KIND" = major ]; then
+            gh pr edit "$PR" --repo "$REPO" --add-label major-update
+          fi
           gh api -X DELETE "repos/$REPO/issues/$PR/labels/automerge" >/dev/null 2>&1 || true
-          gh pr edit "$PR" --repo "$REPO" --add-label major-update
+          echo "update type: $KIND; held for owner review"
 
       - name: Enable native squash auto-merge on a public minor or patch update
-        if: steps.classify.outputs.major != 'true' && github.event.repository.private == false
+        if: steps.classify.outputs.kind == 'safe' && github.event.repository.private == false
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -62,7 +87,7 @@ jobs:
         run: gh pr merge "$PR" --repo "$REPO" --squash --auto --delete-branch
 
       - name: Label a private minor or patch update and merge it once the checks pass
-        if: steps.classify.outputs.major != 'true' && github.event.repository.private == true
+        if: steps.classify.outputs.kind == 'safe' && github.event.repository.private == true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
