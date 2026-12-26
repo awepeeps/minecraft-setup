@@ -36,11 +36,13 @@ const eol = spawnSync("git", ["check-attr", "--stdin", "-z", "eol"], {
   input: files.join("\0"),
 });
 const crlf = new Set<string>();
-if (eol.status === 0) {
-  const parts = eol.stdout.toString("utf8").split("\0");
-  for (let index = 0; index + 2 < parts.length; index += 3) {
-    if (parts[index + 2] === "crlf") crlf.add(parts[index] as string);
-  }
+if (eol.status !== 0) {
+  console.error("format: git check-attr failed");
+  process.exit(2);
+}
+const parts = eol.stdout.toString("utf8").split("\0");
+for (let index = 0; index + 2 < parts.length; index += 3) {
+  if (parts[index + 2] === "crlf") crlf.add(parts[index] as string);
 }
 
 let problems = 0;
