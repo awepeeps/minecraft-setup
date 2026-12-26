@@ -130,11 +130,13 @@ temporary scratch directory. Remove the test container and scratch data afterwar
 
 `automation/maintenance-report.sh` prints a local, aggregate health summary: it
 reads backup privacy/coverage and the last result of the configured systemd units
-(`MAINTENANCE_UNITS`). It prints aggregate status only and never sends anything
-externally.
+(`MAINTENANCE_UNITS`). With `SERVER_DIR` set it also compares the installed jars
+with the pinned manifest and checks that the whitelist is enforced. It never
+changes the server or sends anything externally.
 
 ```bash
 BACKUP_ROOT=/srv/minecraft/backups MAINTENANCE_UNITS="mc-backup-test mc-backup-live" \
+SERVER_DIR=/srv/minecraft/instances/<instance-data> \
   bash automation/maintenance-report.sh
 ```
 

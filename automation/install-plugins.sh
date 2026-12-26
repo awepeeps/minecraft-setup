@@ -121,7 +121,7 @@ done
 installed_sha() {
   local file="$plugins_dir/$1"
   [[ -f "$file" && ! -L "$file" ]] || return 0
-  sha256sum "$file" | cut -d' ' -f1
+  sha256sum "$file" | cut -d' ' -f1 || die "cannot read $1"
 }
 changed=(); stale=(); unmanaged=()
 for i in "${!names[@]}"; do
@@ -159,7 +159,8 @@ done
 (( ${#duplicates[@]} == 0 )) || log "possible duplicate of a pinned plugin: ${duplicates[*]}"
 
 if [[ "$mode" == check ]]; then
-  (( ${#changed[@]} == 0 && ${#unmanaged[@]} == 0 )) || exit 1
+  # With unpinned entries, an unlisted jar may belong to one of them.
+  (( ${#changed[@]} == 0 && (skipped > 0 || ${#unmanaged[@]} == 0) )) || exit 1
   exit 0
 fi
 if [[ "$mode" == dry-run ]]; then
