@@ -92,6 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           # GitHub Free private repositories cannot use native auto-merge, so this
@@ -112,7 +113,13 @@ jobs:
               exit 1
             fi
             if [ "$check_ok" -eq 1 ] && [ "$secrets_ok" -eq 1 ]; then
-              gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
+              # On its own line, so a failed read stops the job instead of merging.
+              labels="$(gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name')"
+              if grep -qx major-update <<< "$labels"; then
+                echo "held as a major update; not merging"
+                exit 0
+              fi
+              gh pr merge "$PR" --repo "$REPO" --squash --delete-branch --match-head-commit "$HEAD_SHA"
               exit 0
             fi
             sleep 20

@@ -13,7 +13,8 @@ const entries = (path: string) => (isDir(path) ? readdirSync(path).sort() : []);
 const recipes = new Set<string>();
 if (existsSync("justfile")) {
   for (const line of readFileSync("justfile", "utf8").split("\n")) {
-    const match = /^([a-z][a-z0-9-]*)(?:\s+[^:]*)?:/.exec(line);
+    if (line.startsWith("export ") || line.startsWith("set ") || line.startsWith("#")) continue;
+    const match = /^@?([a-z][a-z0-9-]*)(?:\s+[^:]*)?:/.exec(line);
     if (match) recipes.add(match[1] as string);
   }
 }
