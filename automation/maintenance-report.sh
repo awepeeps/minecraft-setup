@@ -13,9 +13,20 @@ if (( result != 0 )) && [[ ! -s "$temporary" ]]; then
   printf 'ATTENTION: local maintenance report could not be generated; details suppressed.\n' >"$temporary"
 fi
 
-# Read-only whitelist enforcement check when the instance directory is known.
-# Safe on a running server: it only reads server.properties and makes no change.
+# Read-only plugin and whitelist checks when the instance directory is known.
+# Both are safe on a running server and change nothing.
 if [[ -n "${SERVER_DIR:-}" ]]; then
+  printf '\n' >>"$temporary"
+  plugin_result=0
+  SERVER_DIR="$SERVER_DIR" bash "$(dirname -- "$0")/install-plugins.sh" --check >>"$temporary" 2>&1 || plugin_result=$?
+  # 1 is a real difference; anything else means the check itself could not run.
+  if (( plugin_result == 1 )); then
+    printf 'ATTENTION: installed plugin jars differ from the pinned manifest.\n' >>"$temporary"
+    result=1
+  elif (( plugin_result != 0 )); then
+    printf 'WARNING: the plugin check could not run.\n' >>"$temporary"
+  fi
+
   printf '\n' >>"$temporary"
   whitelist_result=0
   SERVER_DIR="$SERVER_DIR" bash "$(dirname -- "$0")/whitelist-check.sh" >>"$temporary" 2>&1 || whitelist_result=$?
@@ -24,7 +35,8 @@ if [[ -n "${SERVER_DIR:-}" ]]; then
     result=1
   fi
 else
-  printf '\nwhitelist check: skipped (SERVER_DIR is not set for the maintenance report service).\n' >>"$temporary"
+  printf '\nplugin check: skipped (SERVER_DIR is not set for the maintenance report service).\n' >>"$temporary"
+  printf 'whitelist check: skipped (SERVER_DIR is not set for the maintenance report service).\n' >>"$temporary"
 fi
 
 mv -fT -- "$temporary" "$STATE_DIR/maintenance-status.txt"

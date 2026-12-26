@@ -50,6 +50,21 @@ for every configured map, check its acknowledgment, and let BlueMap rebuild.
 The exact date, server version, and automation settings belong in private
 deployment configuration. Do not copy instance-specific values into this guide.
 
+## Weekly upgrade window
+
+Pick one quiet hour each week for Paper and plugin updates. A person runs it;
+nothing schedules it.
+
+1. Run `automation/maintenance-report.sh` and compare the pins in
+   `plugins/plugins.list` with the newest upstream releases.
+2. Take a backup and check it with `automation/backup-verify.sh`.
+3. Try a new Minecraft version on a disposable copy first. For plugin-only
+   updates, follow [updating-plugins.md](updating-plugins.md); `--apply` takes its
+   own backup.
+4. Check the console, join with a Java and a Bedrock client, and look at the map.
+5. If something fails, put the previous jars back from the directory the
+   installer printed, or restore the backup, and do not keep the new pin.
+
 ## Backup contents, handling, and retention
 
 Store backups in owner-controlled private storage, outside any public source
