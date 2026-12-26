@@ -36,7 +36,7 @@ the relationship between configuration layers.
 | CoreProtect | Logs block and container changes so damage can be looked up and rolled back. | Selected. `backup.sh` already covers its SQLite database. Public artifact pin not yet in the manifest. | [Upstream project](https://github.com/PlayPro/CoreProtect) |
 | DiscordSRV | Bridges game chat to a Discord channel. | Selected for text chat; no voice. Its token and channel ids are secrets and stay out of this repository. Public artifact pin not yet in the manifest. | [Upstream project](https://github.com/DiscordSRV/DiscordSRV) |
 | Chunky | Pre-generates chunks, used once after a season launch to warm the spawn area. | Selected for that one task. Public artifact pin not yet in the manifest. | [Upstream project](https://github.com/pop4959/Chunky) |
-| NeoModeration | Filters slurs, self-harm and profanity in chat on the server itself, with no cloud API key. | Selected for a family-friendly server. Public artifact pin not yet in the manifest. | [Upstream project](https://modrinth.com/plugin/neomoderation) |
+| NeoModeration | Filters profanity, slurs, spam and scam links in chat on the server itself, with no cloud API key. | Selected for a family-friendly server. Public artifact pin not yet in the manifest. | [Upstream project](https://modrinth.com/plugin/neomoderation) |
 | Paper native allowlist | Restricts joins to owner-approved Java and Bedrock identities; approval remains a manual console action. | Selected; native feature is sufficient for this small manual workflow. It is a server feature, not a plugin. | [Whitelist guide](whitelist.md), [server properties](../config/server.properties.template) |
 
 Do not use version strings shown in a manifest as proof that a matching jar is
