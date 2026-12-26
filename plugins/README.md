@@ -55,9 +55,9 @@ split into spawn-kit (spawn features) and bluemap-compass
 2. The consuming server pins the **full 40-character commit** and the **version
    string** in `config/sources/<plugin>.env` (see the `.env.example` files), and
    pins the **SHA-256 of the built jar** in `plugins/plugins.list`.
-3. `automation/build-<plugin>.sh` clones exactly that commit, runs the source
-   repo's own build, and refuses to emit an artifact whose digest does not match
-   the manifest. Verified jars land in `artifacts/` (gitignored).
+3. `automation/build-<plugin>.sh` clones exactly that commit, builds it (with
+   the source repo's build, or for ChestCleaner in a digest-pinned Maven image),
+   and refuses to emit an artifact whose digest does not match the manifest. Verified jars land in `artifacts/` (gitignored).
 4. The verified jar is copied into the server's `plugins/` directory and the
    server is restarted from the panel.
 The former Awepeeps Whitelist Gate is retired from the recommended setup. Its
