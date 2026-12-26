@@ -12,12 +12,12 @@ const requested = process.argv
 const skipped = /(^|\/)(\.git|node_modules|build|target|dist|out|\.gradle|\.local|output|coverage)(\/|$)/;
 const binary = /\.(png|jpe?g|gif|ico|webp|jar|zip|gz|xz|bz2|7z|pdf|class|bin|woff2?|ttf|otf|mp3|mp4|ogg|wav)$/i;
 const lockfile = /(^|\/)(bun\.lockb?|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
-const ignore = existsSync(".formatignore")
+const ignore = (existsSync(".formatignore")
   ? readFileSync(".formatignore", "utf8")
       .split("\n")
-      .map((line) => line.trim())
+      .map((line) => line.trim().replace(/\/+$/, ""))
       .filter((line) => line.length > 0 && !line.startsWith("#"))
-  : [];
+  : []);
 const ignored = (file: string) => ignore.some((path) => file === path || file.startsWith(`${path}/`));
 
 const listing = spawnSync("git", ["ls-files", "-z"], { encoding: "buffer" });
@@ -30,10 +30,23 @@ const files =
   requested.length > 0
     ? requested
     : listing.stdout.toString("utf8").split("\0").filter(Boolean);
+// .gitattributes can require CRLF (for example Windows batch files); those files
+// are checked out with CRLF and must not be rewritten to LF.
+const eol = spawnSync("git", ["check-attr", "--stdin", "-z", "eol"], {
+  input: files.join("\0"),
+});
+const crlf = new Set<string>();
+if (eol.status === 0) {
+  const parts = eol.stdout.toString("utf8").split("\0");
+  for (let index = 0; index + 2 < parts.length; index += 3) {
+    if (parts[index + 2] === "crlf") crlf.add(parts[index] as string);
+  }
+}
 
 let problems = 0;
 for (const file of files) {
   if (skipped.test(file) || binary.test(file) || lockfile.test(file) || ignored(file)) continue;
+  if (crlf.has(file)) continue;
   if (!existsSync(file)) continue;
   if (!lstatSync(file).isFile()) continue;
   const raw = readFileSync(file);
