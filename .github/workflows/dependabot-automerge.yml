@@ -44,11 +44,17 @@ jobs:
           github-token: ${{ github.token }}
 
       # `safe` needs the whole update and every dependency in it to be minor or
-      # patch. A failed metadata step leaves it `unknown`.
+      # patch. A failed metadata step leaves it `unknown`. The metadata covers the
+      # first commit only, so `safe` also needs GitHub to have signed every commit
+      # for Dependabot, the head among them.
       - name: Classify the update
         id: classify
         if: ${{ !cancelled() }}
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         run: |
@@ -61,6 +67,16 @@ jobs:
               elif ($ok | index($all)) != null and ($list | length) > 0
                 and all($list[]; .updateType as $type | ($ok | index($type)) != null) then "safe"
               else "unknown" end')"
+          if [ "$kind" = safe ]; then
+            untouched="$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" \
+              | jq -s --arg sha "$HEAD_SHA" 'add // [] | any(.sha == $sha) and all(
+                  .author.login == "dependabot[bot]" and .committer.login == "web-flow"
+                  and .commit.verification.verified == true)')"
+            if [ "$untouched" != true ]; then
+              echo "a commit is not Dependabot's; holding"
+              kind=unknown
+            fi
+          fi
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
 
       - name: Hold anything that is not minor or patch
@@ -84,7 +100,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --repo "$REPO" --squash --auto --delete-branch
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge "$PR" --repo "$REPO" --squash --auto --delete-branch --match-head-commit "$HEAD_SHA"
 
       - name: Label a private minor or patch update and merge it once the checks pass
         if: steps.classify.outputs.kind == 'safe' && github.event.repository.private == true
