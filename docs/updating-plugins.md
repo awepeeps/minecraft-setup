@@ -45,7 +45,8 @@ manifest.
    ```bash
    bash automation/build-chestcleaner.sh
    ```
-   The helper clones exactly that commit, runs the source repo's own build, and
+   The helper clones exactly that commit, builds it (ChestCleaner builds in a
+   digest-pinned Maven image, so it needs Docker) and
    **fails** if the jar does not match the digest in `plugins/plugins.list`. A
    mismatch usually means the manifest digest still needs updating; update it to
    the measured value and re-run so the pin is self-consistent.
