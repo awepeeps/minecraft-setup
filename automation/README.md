@@ -17,7 +17,7 @@ without Docker, network, or a live server.
 | `backup-verify.sh` | Offline integrity, allowlisted plugin-path safety, required-member and extraction check of one archive (or the newest). |
 | `snapshot-live-state.py` / `verify-h2-snapshot.py` | Consistent copy of a live SQLite or H2 database; optional offline proof that an H2 copy opens. |
 | `backup-scheduled.sh` | Phase gate around `backup.sh`: runs only in the active test/live phase, otherwise no-ops before touching Docker or storage. |
-| `install-plugins.sh` | Downloads a manifest's pinned jars, verifies each SHA-256, and copies them into `plugins/`. Skips placeholders and non-jar (source-built) entries. |
+| `install-plugins.sh` | `--check`, dry run or `--apply` for the pinned jars: verifies each SHA-256, takes source-built jars from `artifacts/`, moves stale jars aside, and backs up and restarts a running server. |
 | `build-chestcleaner.sh` | Builds chestcleaner from its pinned commit and verifies the jar against the manifest. |
 | `build-bluemap-compass.sh` | Builds bluemap-compass from its pinned commit and verifies the jar. |
 | `build-spawn-kit.sh` | Builds spawn-kit (test-only) from its pinned commit and verifies the jar. |
@@ -44,9 +44,8 @@ bash automation/run-tests.sh
 
 - `test-backup.sh` — backup, verify, retention and phase-gate mocks.
 - `test-backup-verify.sh`, `test-snapshot-live-state.py`, `test-verify-h2-snapshot.py` — verifier and database-copy checks (the H2 cases skip unless Docker, `H2_TEST_IMAGE` and `H2_TEST_JAR` are available).
-- `test-install-plugins.sh` — a local HTTP stub serves fixture jars; checks
-  install, dry-run, digest mismatch, placeholder skip, `STRICT`, non-https
-  rejection and unsafe names.
+- `test-install-plugins.sh` — stubbed `curl`, `docker` and backup; checks the
+  check, dry-run and apply modes and the guards around a running server.
 - `test-daily-reset.sh` — reset safety gates: date limit, pre-wipe backup, lock,
   symlink/hardlink refusal, seed rotation, Spawn Kit preloading, BlueMap purge
   acknowledgment, the warn-only spawn-view step, whitelist enforcement, and

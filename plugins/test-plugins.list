@@ -1,5 +1,5 @@
 # TEST-ONLY plugin pins. Do not copy this file into a live season.
-# Format: name|source|version|url|sha256
+# Format: name|source|version|url|sha256[|jar]
 #
 # Awepeeps Spawn Kit places a starter house, supply chest, spawn pad and
 # BlueMap spawn marker into disposable test worlds. Build it with
