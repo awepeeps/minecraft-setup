@@ -29,6 +29,9 @@ verification.
 | [Geyser](https://geysermc.org/) | Translates Bedrock clients to Java. Check for a stable release that supports your Paper version. | No |
 | [Floodgate](https://geysermc.org/) | Lets Bedrock players in without a Java account. | No |
 
+CoreProtect, DiscordSRV, Chunky and NeoModeration are selected in
+[docs/plugins.md](../docs/plugins.md) but have no manifest entry yet.
+
 ## Awepeeps plugins
 
 | Plugin | Repository | Purpose | Test-only |

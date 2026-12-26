@@ -33,8 +33,9 @@ Never merge the private repository's history into this one.
 - Bedrock cross-play via Geyser + Floodgate.
 - ViaVersion + ViaBackwards, LuckPerms, EssentialsX Core, BlueMap,
   BlueMap Offline Player Markers, chestcleaner,
-  bluemap-compass, and (test-only) spawn-kit are the selected
-  portable stack. BlueMap terrain can be held between scheduled render batches;
+  bluemap-compass, CoreProtect, DiscordSRV, NeoModeration, Chunky (season
+  launch only) and (test-only) spawn-kit are the selected portable stack;
+  [docs/plugins.md](docs/plugins.md) says which have manifest entries. BlueMap terrain can be held between scheduled render batches;
   live player and marker layers remain separate. EssentialsX Core is
   selected, but its manifest entry stays an inactive placeholder until you
   validate a release for your Paper build and measure its jar. Most manifest
