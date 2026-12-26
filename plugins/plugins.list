@@ -5,7 +5,7 @@
 # placeholder. automation/install-plugins.sh downloads each entry whose url ends
 # in .jar, takes every other entry from artifacts/ by its digest, and verifies
 # the digest before copying. Entries without a real sha256 are skipped with a
-# note, and no unmanaged jar is moved while any entry is skipped.
+# note. Jars the manifest does not name are only listed (MOVE_UNMANAGED=1 moves them).
 #
 # The group's own plugins are built from a pinned source commit with
 # automation/build-*.sh, which verifies the jar against the sha256 recorded here.

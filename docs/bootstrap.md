@@ -212,10 +212,13 @@ fwhitelist add <bedrock-gamertag>
    bash automation/install-plugins.sh           # dry run
    bash automation/install-plugins.sh --apply
    ```
+   The script does not read `.env`: load it first (`set -a; . ./.env; set +a`).
    With the server stopped, `--apply` only copies jars. With it running, it needs
-   zero players, the `MCSM_*` values from `.env`, and a container without a
-   restart policy; it takes a backup, stops the server, swaps the jars and
-   reopens the instance. `--check` compares installed jars with the manifest.
+   zero players, the `MCSM_*` values and a container without a restart policy; it
+   takes a backup, stops the server, swaps the jars and reopens the instance.
+   `--check` compares installed jars with the manifest. On a test server, add
+   `PLUGIN_MANIFEST=plugins/plugins.list:plugins/test-plugins.list`. Jars no
+   manifest names are only listed; `MOVE_UNMANAGED=1` moves them aside.
 4. To add plugins group by group, unpin the later entries first and run
    `--apply` after each group:
    ViaVersion + ViaBackwards → LuckPerms → EssentialsX Core (after validating

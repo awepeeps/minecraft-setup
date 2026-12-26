@@ -3,7 +3,7 @@
 #
 #   bash automation/install-plugins.sh --check   # read-only; safe on a running server
 #   bash automation/install-plugins.sh           # dry run: print the plan
-#   bash automation/install-plugins.sh --apply   # install, replace and move stale jars
+#   bash automation/install-plugins.sh --apply   # install and replace jars
 #
 # Manifest format (pipe-separated): name|source|version|url|sha256[|jar]
 # `jar` is the file name under plugins/ and defaults to <name>.jar. An entry whose
@@ -13,9 +13,13 @@
 #
 # --apply verifies every jar first. If the server container is running it then
 # requires zero players, takes a backup with backup.sh, stops the server over RCON,
-# swaps the jars and reopens the instance through MCSManager. Jars that no manifest
-# names are moved (not deleted) to a backup directory, but only when no entry was
-# skipped, so a half-filled manifest cannot move away a working plugin.
+# swaps the jars and reopens the instance through MCSManager. If the swap fails, the
+# old jars are put back and the instance is reopened. Every replaced jar is kept in
+# a timestamped directory under STALE_BACKUP_DIR.
+#
+# Jars that no manifest names are only listed. MOVE_UNMANAGED=1 moves them to that
+# directory too, unless an entry was skipped. An unlisted jar named like a pinned
+# plugin (Name-1.2.jar) stops --apply, because the server would load it twice.
 #
 # Environment (see .env.example):
 #   SERVER_DIR        required: instance data directory (contains plugins/)
@@ -27,6 +31,7 @@
 #   DATA_DEST         default /data
 #   STATE_DIR         default /srv/minecraft/.reset-state (shared lifecycle lock)
 #   STALE_BACKUP_DIR  default <STATE_DIR>/plugin-backups
+#   MOVE_UNMANAGED    1 to move jars that no manifest names (default 0)
 #   MCSM_WEB_CONTAINER, MCSM_CONFIG, MCSM_NODE_ID, MCSM_INSTANCE_UUID
 #                     needed by --apply when the server is running
 #   SHUTDOWN_TIMEOUT, READINESS_TIMEOUT, RCON_TIMEOUT, RCON_KILL_AFTER
@@ -44,6 +49,7 @@ CONTAINER="${CONTAINER:-minecraft}"
 DATA_DEST="${DATA_DEST:-/data}"
 STATE_DIR="${STATE_DIR:-/srv/minecraft/.reset-state}"
 STALE_BACKUP_DIR="${STALE_BACKUP_DIR:-$STATE_DIR/plugin-backups}"
+MOVE_UNMANAGED="${MOVE_UNMANAGED:-0}"
 MCSM_WEB_CONTAINER="${MCSM_WEB_CONTAINER:-mcsm-web}"
 MCSM_CONFIG="${MCSM_CONFIG:-/opt/mcsmanager/web/data/RemoteServiceConfig}"
 MCSM_NODE_ID="${MCSM_NODE_ID:-}"
@@ -108,6 +114,7 @@ for manifest in "${manifests[@]}"; do
     names+=("$name"); versions+=("$version"); urls+=("$url"); shas+=("$sha"); jars+=("$jar")
   done < "$manifest"
 done
+(( ${#names[@]} > 0 )) || die 'no pinned entries in the manifest; nothing to check or install'
 (( skipped == 0 )) || [[ "$STRICT" != 1 ]] || die "STRICT=1 and $skipped manifest entries were skipped"
 
 # --- Compare -------------------------------------------------------------------
@@ -135,11 +142,21 @@ if [[ -d "$plugins_dir" ]]; then
     printf '%-8s %-28s %s\n' unmanaged - "$base"
   done < <(find "$plugins_dir" -maxdepth 1 -type f -name '*.jar' | sort)
 fi
-if (( skipped == 0 )); then
-  stale=("${unmanaged[@]}")
-elif (( ${#unmanaged[@]} > 0 )); then
-  log "keeping unmanaged jars: $skipped manifest entries are not pinned yet"
+if [[ "$MOVE_UNMANAGED" == 1 ]]; then
+  if (( skipped == 0 )); then
+    stale=("${unmanaged[@]}")
+  else
+    log "keeping unmanaged jars: $skipped manifest entries are not pinned yet"
+  fi
 fi
+duplicates=()
+for base in "${unmanaged[@]}"; do
+  [[ " ${stale[*]} " != *" $base "* ]] || continue
+  for name in "${!seen_name[@]}"; do
+    [[ "${base,,}" != "${name,,}"[-_.]* ]] || duplicates+=("$base")
+  done
+done
+(( ${#duplicates[@]} == 0 )) || log "possible duplicate of a pinned plugin: ${duplicates[*]}"
 
 if [[ "$mode" == check ]]; then
   (( ${#changed[@]} == 0 && ${#unmanaged[@]} == 0 )) || exit 1
@@ -158,10 +175,43 @@ if (( ${#changed[@]} + ${#stale[@]} == 0 )); then
   log 'nothing to do'
   exit 0
 fi
+(( ${#duplicates[@]} == 0 )) || die 'remove the duplicate jars first, or set MOVE_UNMANAGED=1 with every entry pinned'
+for i in "${changed[@]}"; do
+  [[ ! -L "$plugins_dir/${jars[$i]}" ]] || die "refusing to replace symlinked ${jars[$i]}"
+  [[ ! -e "$plugins_dir/${jars[$i]}" || -f "$plugins_dir/${jars[$i]}" ]] || die "${jars[$i]} is not a regular file"
+done
+[[ ! -e "$plugins_dir" || -w "$plugins_dir" ]] || die "$PLUGINS_DIR_NAME is not writable"
+[[ ! -L "$STALE_BACKUP_DIR" ]] || die 'STALE_BACKUP_DIR must not be a symlink'
+
 stage="$(mktemp -d "${TMPDIR:-/tmp}/install-plugins.XXXXXX")"
-wait_pid=''
-cleanup() { [[ -z "$wait_pid" ]] || kill "$wait_pid" 2>/dev/null || true; rm -rf -- "$stage"; }
+wait_pid=''; saved=''; live=0; stopped=0; swapping=0; added=(); moved=()
+
+reopen() {
+  docker exec -i "$MCSM_WEB_CONTAINER" node - "$MCSM_CONFIG/$MCSM_NODE_ID.json" "$MCSM_INSTANCE_UUID" \
+    < "$SCRIPT_DIR/mcsm-start.js"
+}
+# Runs on every exit: undo a half-done swap, and never leave a stopped server down.
+cleanup() {
+  local status=$? base
+  set +e
+  [[ -z "$wait_pid" ]] || kill "$wait_pid" 2>/dev/null
+  if (( swapping )); then
+    log 'the install failed; putting the old jars back'
+    for base in "${added[@]}"; do rm -f -- "$plugins_dir/$base"; done
+    for base in "${moved[@]}"; do mv -f -- "$saved/$base" "$plugins_dir/$base"; done
+    for base in "$saved"/*.jar; do
+      [[ ! -f "$base" ]] || install -m 0644 -- "$base" "$plugins_dir/${base##*/}" \
+        || log "could not restore ${base##*/}; it is in $saved"
+    done
+  fi
+  if (( stopped )); then
+    reopen || log 'could not reopen the instance; start it from the panel'
+  fi
+  rm -rf -- "$stage"
+  exit "$status"
+}
 trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 # Verify every jar before anything is stopped.
 for i in "${changed[@]}"; do
@@ -198,7 +248,6 @@ running="$(docker ps --format '{{.Names}}')" || die 'could not list running cont
 if grep -Fqx -- "$CONTAINER" <<< "$running"; then
   live=1
 else
-  live=0
   # A wrong CONTAINER name must not lead to swapping jars under a running server.
   for other in $running; do
     mounts="$(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$other")" \
@@ -207,6 +256,13 @@ else
       || die "container $other is running from SERVER_DIR; set CONTAINER to it"
   done
 fi
+
+require_empty() {
+  local list
+  list="$(rcon minecraft:list)" || die 'could not ask for the player count over RCON'
+  [[ "$list" =~ There\ are\ ([0-9]+)\ of\ a\ max ]] || die 'RCON list reply was not understood'
+  [[ "${BASH_REMATCH[1]}" == 0 ]] || die "${BASH_REMATCH[1]} player(s) online; not replacing jars"
+}
 
 if (( live )); then
   mounts="$(docker inspect --format '{{range .Mounts}}{{println .Source .Destination}}{{end}}' "$CONTAINER")" \
@@ -222,12 +278,11 @@ if (( live )); then
   [[ "$MCSM_WEB_CONTAINER" =~ ^[A-Za-z0-9_.-]+$ ]] || die 'MCSM_WEB_CONTAINER is invalid'
   docker exec "$MCSM_WEB_CONTAINER" test -r "$MCSM_CONFIG/$MCSM_NODE_ID.json" \
     || die 'the panel node settings are not readable in MCSM_WEB_CONTAINER'
-  list="$(rcon minecraft:list)" || die 'could not ask for the player count over RCON'
-  [[ "$list" =~ There\ are\ ([0-9]+)\ of\ a\ max ]] || die 'RCON list reply was not understood'
-  [[ "${BASH_REMATCH[1]}" == 0 ]] || die "${BASH_REMATCH[1]} player(s) online; not replacing jars"
+  require_empty
   log 'taking a backup'
   BACKUP_LOCK_HELD=1 SERVER_DIR="$server_dir" STATE_DIR="$STATE_DIR" CONTAINER="$CONTAINER" DATA_DEST="$DATA_DEST" \
     bash "$SCRIPT_DIR/backup.sh" >/dev/null || die 'backup failed; no jars were changed'
+  require_empty  # someone may have joined during the backup
   log "stopping $CONTAINER"
   docker wait "$CONTAINER" >"$stage/exit-code" 2>/dev/null &
   wait_pid=$!
@@ -238,33 +293,46 @@ if (( live )); then
   ! kill -0 "$wait_pid" 2>/dev/null || die "server did not stop in ${SHUTDOWN_TIMEOUT}s; no jars were changed"
   wait "$wait_pid" || die 'docker wait failed; no jars were changed'
   wait_pid=''
+  stopped=1
   [[ "$(cat "$stage/exit-code")" == 0 ]] || die 'server did not stop cleanly; no jars were changed'
+  running="$(docker ps --format '{{.Names}}')" || die 'could not list running containers'
+  if grep -Fqx -- "$CONTAINER" <<< "$running"; then
+    stopped=0
+    die "$CONTAINER is running again; no jars were changed"
+  fi
 fi
 
-mkdir -p -- "$plugins_dir"
+(umask 022; mkdir -p -- "$plugins_dir")
+mkdir -p -- "$STALE_BACKUP_DIR"
+saved="$(mktemp -d "$STALE_BACKUP_DIR/$(date +%Y%m%d-%H%M%S).XXXXXX")"
 for i in "${changed[@]}"; do
-  [[ ! -L "$plugins_dir/${jars[$i]}" ]] || die "refusing to replace symlinked ${jars[$i]}"
+  if [[ -f "$plugins_dir/${jars[$i]}" ]]; then
+    cp -- "$plugins_dir/${jars[$i]}" "$saved/${jars[$i]}"
+  else
+    added+=("${jars[$i]}")
+  fi
+done
+swapping=1
+for i in "${changed[@]}"; do
   # The jar must stay readable for the server user.
   install -m 0644 -- "$stage/${jars[$i]}" "$plugins_dir/${jars[$i]}"
   log "installed $PLUGINS_DIR_NAME/${jars[$i]} (${names[$i]} ${versions[$i]})"
 done
-if (( ${#stale[@]} > 0 )); then
-  [[ ! -L "$STALE_BACKUP_DIR" ]] || die 'STALE_BACKUP_DIR must not be a symlink'
-  mkdir -p -- "$STALE_BACKUP_DIR"
-  moved_to="$(mktemp -d "$STALE_BACKUP_DIR/$(date +%Y%m%d-%H%M%S).XXXXXX")"
-  for base in "${stale[@]}"; do
-    mv -- "$plugins_dir/$base" "$moved_to/$base"
-    log "moved $PLUGINS_DIR_NAME/$base to $moved_to/"
-  done
-fi
+for base in "${stale[@]}"; do
+  mv -- "$plugins_dir/$base" "$saved/$base"
+  moved+=("$base")
+  log "moved $PLUGINS_DIR_NAME/$base to $saved/"
+done
+swapping=0
+log "previous jars are in $saved"
 
 if (( ! live )); then
   log 'done; the server was not running, start it from the panel'
   exit 0
 fi
 log 'reopening the instance'
-docker exec -i "$MCSM_WEB_CONTAINER" node - "$MCSM_CONFIG/$MCSM_NODE_ID.json" "$MCSM_INSTANCE_UUID" \
-  < "$SCRIPT_DIR/mcsm-start.js" || die 'MCSManager did not confirm the start; start the instance from the panel'
+stopped=0
+reopen || die 'MCSManager did not confirm the start; start the instance from the panel'
 start=$SECONDS
 until rcon minecraft:list >/dev/null 2>&1; do
   (( SECONDS - start < READINESS_TIMEOUT )) || die "server not ready over RCON in ${READINESS_TIMEOUT}s"

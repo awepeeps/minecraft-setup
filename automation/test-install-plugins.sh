@@ -26,17 +26,23 @@ cat > "$tmp/bin/docker" <<'SH'
 #!/usr/bin/env bash
 echo "docker $*" >> "$CALLS"
 case "$*" in
-  'ps --format'*) [[ -z "${RUNNING:-}" || -f "$STOPPED" ]] || echo "$RUNNING" ;;
+  'ps --format'*) [[ -z "${RUNNING:-}" || ( -f "$STOPPED" && -z "${RESTARTS:-}" ) ]] || echo "$RUNNING" ;;
   inspect*RestartPolicy*) echo "${POLICY:-no}" ;;
   inspect*Destination*) echo "$SERVER_DIR /data" ;;
   inspect*Source*) echo "$SERVER_DIR" ;;
-  wait*) while [[ ! -f "$STOPPED" ]]; do sleep 0.1; done; echo 0 ;;
+  wait*) while [[ ! -f "$STOPPED" ]]; do sleep 0.1; done; echo "${EXIT_CODE:-0}" ;;
   *'rcon-cli stop') : > "$STOPPED" ;;
   *'rcon-cli minecraft:list') echo "There are ${PLAYERS:-0} of a max of 20 players online:" ;;
   'exec -i '*) cat >/dev/null; rm -f "$STOPPED" ;;
 esac
 SH
-chmod +x "$tmp/bin/curl" "$tmp/bin/docker"
+# Fails for the file named in FAIL_INSTALL, to break a swap half way.
+cat > "$tmp/bin/install" <<'SH'
+#!/usr/bin/env bash
+[[ -z "${FAIL_INSTALL:-}" || "${!#}" != */"$FAIL_INSTALL" ]] || exit 1
+exec /usr/bin/install "$@"
+SH
+chmod +x "$tmp/bin/curl" "$tmp/bin/docker" "$tmp/bin/install"
 
 printf 'One|fixture|1.0|https://example.invalid/one.jar|%s\nBuilt|source commit|2.0|https://example.invalid/tree/abc|%s\n' \
   "$one_sha" "$built_sha" > "$tmp/good.list"
@@ -63,12 +69,15 @@ name='dry run prints the plan and changes nothing'
 reset; ok eval 'run "" && said "install One" && ! jar One.jar'
 name='apply on a stopped server installs downloads and artifacts'
 reset; ok eval 'run --apply && jar One.jar && jar Built.jar && ! called "rcon-cli stop" && ! called backup && run --check'
-name='apply moves stale jars aside'
+name='unmanaged jars are only listed by default'
 reset; echo x > "$SERVER_DIR/plugins/Old.jar"
-ok eval 'run --apply && ! jar Old.jar && compgen -G "$STATE_DIR/plugin-backups/*/Old.jar" >/dev/null'
+ok eval 'run --apply && jar Old.jar && said unmanaged'
+name='MOVE_UNMANAGED=1 moves stale jars aside'
+reset; echo x > "$SERVER_DIR/plugins/Old.jar"
+ok eval 'run --apply MOVE_UNMANAGED=1 && ! jar Old.jar && compgen -G "$STATE_DIR/plugin-backups/*/Old.jar" >/dev/null'
 name='unmanaged jars stay while an entry is unpinned'
 reset; echo x > "$SERVER_DIR/plugins/Later.jar"
-ok eval 'run --apply PLUGIN_MANIFEST="$tmp/partial.list" && jar Later.jar && jar One.jar'
+ok eval 'run --apply MOVE_UNMANAGED=1 PLUGIN_MANIFEST="$tmp/partial.list" && jar Later.jar && jar One.jar'
 name='STRICT fails on an unpinned entry'
 reset; ok eval '! run --apply STRICT=1 PLUGIN_MANIFEST="$tmp/partial.list" && ! jar One.jar'
 name='hash mismatch stops before the server is touched'
@@ -85,6 +94,25 @@ name='missing panel ids block the install before the stop'
 reset; ok eval '! run --apply RUNNING=minecraft MCSM_NODE_ID= && ! called "rcon-cli stop"'
 name='another container running from SERVER_DIR blocks the install'
 reset; ok eval '! run --apply RUNNING=other && said "set CONTAINER" && ! jar One.jar'
+name='an empty manifest moves nothing'
+reset; echo x > "$SERVER_DIR/plugins/Keep.jar"; echo '# nothing' > "$tmp/empty.list"
+ok eval '! run --apply MOVE_UNMANAGED=1 PLUGIN_MANIFEST="$tmp/empty.list" && jar Keep.jar'
+name='a versioned copy of a pinned plugin blocks the install'
+reset; echo x > "$SERVER_DIR/plugins/One-0.9.jar"
+ok eval '! run --apply && said duplicate && ! jar One.jar'
+name='a replaced jar is kept'
+reset; echo old > "$SERVER_DIR/plugins/One.jar"
+ok eval 'run --apply && grep -qx old "$STATE_DIR"/plugin-backups/*/One.jar'
+name='a symlinked jar is refused before the stop'
+reset; ln -s /nonexistent "$SERVER_DIR/plugins/One.jar"
+ok eval '! run --apply RUNNING=minecraft && ! called "rcon-cli stop"'
+name='an unclean stop changes nothing and reopens'
+reset; ok eval '! run --apply RUNNING=minecraft EXIT_CODE=1 && ! jar One.jar && called "exec -i mcsm-web"'
+name='a server that restarts by itself is left alone'
+reset; ok eval '! run --apply RUNNING=minecraft RESTARTS=1 && ! jar One.jar && said "running again"'
+name='a failed swap restores the old jars and reopens'
+reset; echo old > "$SERVER_DIR/plugins/One.jar"
+ok eval '! run --apply RUNNING=minecraft FAIL_INSTALL=Built.jar && grep -qx old "$SERVER_DIR/plugins/One.jar" && ! jar Built.jar && called "exec -i mcsm-web"'
 name='unsafe jar name is rejected'
 reset; printf 'One|f|1|https://example.invalid/one.jar|%s|../x.jar\n' "$one_sha" > "$tmp/evil.list"
 ok eval '! run --check PLUGIN_MANIFEST="$tmp/evil.list" && said "unsafe jar"'
