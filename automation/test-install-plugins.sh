@@ -116,10 +116,17 @@ name='a failed swap restores the old jars and reopens'
 reset; echo old > "$SERVER_DIR/plugins/One.jar"
 ok eval '! run --apply RUNNING=minecraft FAIL_INSTALL=Built.jar && grep -qx old "$SERVER_DIR/plugins/One.jar" && ! jar Built.jar && called "exec -i mcsm-web"'
 name='a slow stop still ends with the server reopened'
-reset; ok eval '! run --apply RUNNING=minecraft SHUTDOWN_TIMEOUT=1 SLOW_STOP=1.5 && called "exec -i mcsm-web" && ! jar One.jar'
+reset; ok eval '! run --apply RUNNING=minecraft SHUTDOWN_TIMEOUT=3 SLOW_STOP=3.5 && called "exec -i mcsm-web" && ! jar One.jar'
 name='a failed restore keeps the server stopped'
 reset; echo old > "$SERVER_DIR/plugins/One.jar"
 ok eval '! run --apply RUNNING=minecraft FAIL_INSTALL=One.jar && said "stays stopped" && ! called "exec -i mcsm-web"'
+name='check tolerates an unlisted jar while an entry is unpinned'
+reset; run --apply PLUGIN_MANIFEST="$tmp/partial.list"; echo x > "$SERVER_DIR/plugins/Later.jar"
+ok eval 'run --check PLUGIN_MANIFEST="$tmp/partial.list" && said unmanaged'
+name='an unreadable jar is an error, not a difference'
+reset; echo x > "$SERVER_DIR/plugins/One.jar"; chmod 000 "$SERVER_DIR/plugins/One.jar"
+status=0; run --check || status=$?
+ok test "$status" = 2
 name='unsafe jar name is rejected'
 reset; printf 'One|f|1|https://example.invalid/one.jar|%s|../x.jar\n' "$one_sha" > "$tmp/evil.list"
 ok eval '! run --check PLUGIN_MANIFEST="$tmp/evil.list" && said "unsafe jar"'

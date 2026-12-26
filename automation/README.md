@@ -26,7 +26,7 @@ without Docker, network, or a live server.
 | `whitelist-check.sh` | Read-only verify that the mounted `server.properties` still enforces `white-list`/`enforce-whitelist`. Fails closed (exit 1 when off, 2 on bad input). See `../docs/whitelist.md`. |
 | `mcsm-start.js` | Reopens a saved MCSManager instance through the panel's own lifecycle API (used by the reset and the installer). Never prints config values. |
 | `recovery-gate.sh` | Toggles the marker that stops an automatic boot-recovery job from reopening an intentionally stopped server. |
-| `maintenance-report.sh` / `maintenance-status.py` | Local, read-only health summary: backup privacy/coverage and systemd unit results. Never sends anything. |
+| `maintenance-report.sh` / `maintenance-status.py` | Local, read-only health summary: backup privacy/coverage, systemd unit results, pinned plugin jars and the whitelist. Never sends anything. |
 | `snapshot-policy.py` / `snapshot-to-git.sh` | Generates a sanitized, validated `policy.json` (allowlisted booleans/integers/enums only). Never stages, commits or pushes. |
 | `season-end.sh` | Final verified backup + sanitized policy + permanent private archive + season README stamp. |
 | `seeds.txt` | Curated seeds for the guarded reset (one literal integer per line; empty = random). |
