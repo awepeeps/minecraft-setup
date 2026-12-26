@@ -208,11 +208,10 @@ fwhitelist add <bedrock-gamertag>
 3. Check the plan, then install. Downloads and built artifacts are verified
    against the manifest:
    ```bash
-   export SERVER_DIR=/srv/minecraft/instances/<instance-data>
+   set -a; . ./.env; set +a                     # sets SERVER_DIR and the rest
    bash automation/install-plugins.sh           # dry run
    bash automation/install-plugins.sh --apply
    ```
-   The script does not read `.env`: load it first (`set -a; . ./.env; set +a`).
    With the server stopped, `--apply` only copies jars. With it running, it needs
    zero players, the `MCSM_*` values and a container without a restart policy; it
    takes a backup, stops the server, swaps the jars and reopens the instance.

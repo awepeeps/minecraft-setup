@@ -59,8 +59,8 @@ READINESS_TIMEOUT="${READINESS_TIMEOUT:-150}"
 RCON_TIMEOUT="${RCON_TIMEOUT:-20}"
 RCON_KILL_AFTER="${RCON_KILL_AFTER:-2}"
 
-die() { printf 'install-plugins: %s\n' "$*" >&2; exit 2; }
-log() { printf 'install-plugins: %s\n' "$*"; }
+die() { printf 'install-plugins: %s\n' "$*" >&2 || true; exit 2; }
+log() { printf 'install-plugins: %s\n' "$*" || true; }
 
 case "${1:-}" in
   '') mode=dry-run ;;
@@ -184,34 +184,52 @@ done
 [[ ! -L "$STALE_BACKUP_DIR" ]] || die 'STALE_BACKUP_DIR must not be a symlink'
 
 stage="$(mktemp -d "${TMPDIR:-/tmp}/install-plugins.XXXXXX")"
-wait_pid=''; saved=''; live=0; stopped=0; swapping=0; added=(); moved=()
+wait_pid=''; saved=''; live=0; stop_sent=0; stopped=0; swapping=0; added=(); moved=()
 
 reopen() {
   docker exec -i "$MCSM_WEB_CONTAINER" node - "$MCSM_CONFIG/$MCSM_NODE_ID.json" "$MCSM_INSTANCE_UUID" \
     < "$SCRIPT_DIR/mcsm-start.js"
 }
+is_running() {
+  local list
+  list="$(docker ps --format '{{.Names}}')" || return 0
+  grep -Fqx -- "$CONTAINER" <<< "$list"
+}
 # Runs on every exit: undo a half-done swap, and never leave a stopped server down.
 cleanup() {
-  local status=$? base
+  local status=$? base file start broken=0
+  trap '' INT TERM HUP PIPE  # a second interrupt must not cut the recovery short
   set +e
   [[ -z "$wait_pid" ]] || kill "$wait_pid" 2>/dev/null
   if (( swapping )); then
     log 'the install failed; putting the old jars back'
-    for base in "${added[@]}"; do rm -f -- "$plugins_dir/$base"; done
-    for base in "${moved[@]}"; do mv -f -- "$saved/$base" "$plugins_dir/$base"; done
-    for base in "$saved"/*.jar; do
-      [[ ! -f "$base" ]] || install -m 0644 -- "$base" "$plugins_dir/${base##*/}" \
-        || log "could not restore ${base##*/}; it is in $saved"
+    for base in "${added[@]}"; do rm -f -- "$plugins_dir/$base" || broken=1; done
+    for base in "${moved[@]}"; do mv -f -- "$saved/$base" "$plugins_dir/$base" || broken=1; done
+    for file in "$saved"/*.jar; do
+      [[ ! -f "$file" ]] || install -m 0644 -- "$file" "$plugins_dir/${file##*/}" || broken=1
     done
   fi
-  if (( stopped )); then
+  # Interrupted after "stop" was sent: let the server finish stopping, then reopen.
+  if (( stop_sent && ! stopped )); then
+    start=$SECONDS
+    while is_running && (( SECONDS - start < SHUTDOWN_TIMEOUT )); do sleep 1; done
+    if is_running; then
+      log "$CONTAINER is still running; check it in the panel"
+    else
+      stopped=1
+    fi
+  fi
+  if (( broken )); then
+    log "could not restore every jar, so the instance stays stopped; the old jars are in $saved"
+  elif (( stopped )); then
     reopen || log 'could not reopen the instance; start it from the panel'
   fi
   rm -rf -- "$stage"
   exit "$status"
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' INT TERM HUP
+trap '' PIPE
 
 # Verify every jar before anything is stopped.
 for i in "${changed[@]}"; do
@@ -287,6 +305,7 @@ if (( live )); then
   docker wait "$CONTAINER" >"$stage/exit-code" 2>/dev/null &
   wait_pid=$!
   rcon 'save-all flush' >/dev/null || die 'RCON save-all failed; no jars were changed'
+  stop_sent=1
   rcon stop >/dev/null || die 'RCON stop failed; no jars were changed'
   start=$SECONDS
   while kill -0 "$wait_pid" 2>/dev/null && (( SECONDS - start < SHUTDOWN_TIMEOUT )); do sleep 1; done
@@ -297,7 +316,7 @@ if (( live )); then
   [[ "$(cat "$stage/exit-code")" == 0 ]] || die 'server did not stop cleanly; no jars were changed'
   running="$(docker ps --format '{{.Names}}')" || die 'could not list running containers'
   if grep -Fqx -- "$CONTAINER" <<< "$running"; then
-    stopped=0
+    stopped=0; stop_sent=0
     die "$CONTAINER is running again; no jars were changed"
   fi
 fi
@@ -331,8 +350,9 @@ if (( ! live )); then
   exit 0
 fi
 log 'reopening the instance'
-stopped=0
-reopen || die 'MCSManager did not confirm the start; start the instance from the panel'
+# Cleared only after a confirmed reopen, so an interrupt here is retried on exit.
+reopen || { stopped=0; stop_sent=0; die 'MCSManager did not confirm the start; start the instance from the panel'; }
+stopped=0; stop_sent=0
 start=$SECONDS
 until rcon minecraft:list >/dev/null 2>&1; do
   (( SECONDS - start < READINESS_TIMEOUT )) || die "server not ready over RCON in ${READINESS_TIMEOUT}s"

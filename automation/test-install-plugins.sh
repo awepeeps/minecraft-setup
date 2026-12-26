@@ -31,7 +31,9 @@ case "$*" in
   inspect*Destination*) echo "$SERVER_DIR /data" ;;
   inspect*Source*) echo "$SERVER_DIR" ;;
   wait*) while [[ ! -f "$STOPPED" ]]; do sleep 0.1; done; echo "${EXIT_CODE:-0}" ;;
-  *'rcon-cli stop') : > "$STOPPED" ;;
+  *'rcon-cli stop')
+    if [[ -n "${SLOW_STOP:-}" ]]; then (sleep "$SLOW_STOP"; : > "$STOPPED") >/dev/null 2>&1 &
+    else : > "$STOPPED"; fi ;;
   *'rcon-cli minecraft:list') echo "There are ${PLAYERS:-0} of a max of 20 players online:" ;;
   'exec -i '*) cat >/dev/null; rm -f "$STOPPED" ;;
 esac
@@ -113,6 +115,11 @@ reset; ok eval '! run --apply RUNNING=minecraft RESTARTS=1 && ! jar One.jar && s
 name='a failed swap restores the old jars and reopens'
 reset; echo old > "$SERVER_DIR/plugins/One.jar"
 ok eval '! run --apply RUNNING=minecraft FAIL_INSTALL=Built.jar && grep -qx old "$SERVER_DIR/plugins/One.jar" && ! jar Built.jar && called "exec -i mcsm-web"'
+name='a slow stop still ends with the server reopened'
+reset; ok eval '! run --apply RUNNING=minecraft SHUTDOWN_TIMEOUT=1 SLOW_STOP=1.5 && called "exec -i mcsm-web" && ! jar One.jar'
+name='a failed restore keeps the server stopped'
+reset; echo old > "$SERVER_DIR/plugins/One.jar"
+ok eval '! run --apply RUNNING=minecraft FAIL_INSTALL=One.jar && said "stays stopped" && ! called "exec -i mcsm-web"'
 name='unsafe jar name is rejected'
 reset; printf 'One|f|1|https://example.invalid/one.jar|%s|../x.jar\n' "$one_sha" > "$tmp/evil.list"
 ok eval '! run --check PLUGIN_MANIFEST="$tmp/evil.list" && said "unsafe jar"'
