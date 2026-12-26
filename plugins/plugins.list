@@ -1,11 +1,11 @@
 # Pinned plugins for the live-safe plugin set (Paper).
-# Format: name|source|version|url|sha256
+# Format: name|source|version|url|sha256[|jar]  (jar defaults to <name>.jar)
 #
 # Copy this file to the running server's control checkout and fill in every
 # placeholder. automation/install-plugins.sh downloads each entry whose url ends
-# in .jar and whose sha256 is a real 64-character digest, verifies the digest,
-# and copies the jar into the server's plugins/ directory. Entries that still
-# contain a placeholder, or whose url is not a .jar, are skipped with a note.
+# in .jar, takes every other entry from artifacts/ by its digest, and verifies
+# the digest before copying. Entries without a real sha256 are skipped with a
+# note. Jars the manifest does not name are only listed (MOVE_UNMANAGED=1 moves them).
 #
 # The group's own plugins are built from a pinned source commit with
 # automation/build-*.sh, which verifies the jar against the sha256 recorded here.

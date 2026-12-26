@@ -196,14 +196,7 @@ fwhitelist add <bedrock-gamertag>
 1. Fill in `plugins/plugins.list` (and `plugins/test-plugins.list` for a test
    server): every version/commit and the SHA-256 of the exact jar bytes. Never
    invent a hash — measure it after a verified download or build.
-2. Download and verify the third-party jars:
-   ```bash
-   SERVER_DIR=/srv/minecraft/instances/<instance-data> DRY_RUN=1 \
-     bash automation/install-plugins.sh     # verify only
-   SERVER_DIR=/srv/minecraft/instances/<instance-data> \
-     bash automation/install-plugins.sh      # verify and install
-   ```
-3. Build the group's own plugins from their pinned source commits:
+2. Build the group's own plugins from their pinned source commits:
    ```bash
    cp config/sources/chestcleaner.env.example config/sources/chestcleaner.env   # fill in
    cp config/sources/bluemap-compass.env.example config/sources/bluemap-compass.env
@@ -211,9 +204,22 @@ fwhitelist add <bedrock-gamertag>
    bash automation/build-bluemap-compass.sh
    ```
    Each helper refuses to produce an artifact that does not match the pin, and
-   copies the verified jar to `artifacts/`. Copy those jars into
-   `<instance-data>/plugins/` and record their SHA-256 in the manifest.
-4. Install order, restarting the instance from the panel after each group:
+   copies the verified jar to `artifacts/`.
+3. Check the plan, then install. Downloads and built artifacts are verified
+   against the manifest:
+   ```bash
+   set -a; . ./.env; set +a                     # sets SERVER_DIR and the rest
+   bash automation/install-plugins.sh           # dry run
+   bash automation/install-plugins.sh --apply
+   ```
+   With the server stopped, `--apply` only copies jars. With it running, it needs
+   zero players, the `MCSM_*` values and a container without a restart policy; it
+   takes a backup, stops the server, swaps the jars and reopens the instance.
+   `--check` compares installed jars with the manifest. On a test server, add
+   `PLUGIN_MANIFEST=plugins/plugins.list:plugins/test-plugins.list`. Jars no
+   manifest names are only listed; `MOVE_UNMANAGED=1` moves them aside.
+4. To add plugins group by group, unpin the later entries first and run
+   `--apply` after each group:
    ViaVersion + ViaBackwards → LuckPerms → EssentialsX Core (after validating
    its supported stable release, or an exact official development build if no
    stable release supports this Paper version) → BlueMap →

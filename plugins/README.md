@@ -57,9 +57,11 @@ split into spawn-kit (spawn features) and bluemap-compass
    pins the **SHA-256 of the built jar** in `plugins/plugins.list`.
 3. `automation/build-<plugin>.sh` clones exactly that commit, builds it (with
    the source repo's build, or for ChestCleaner in a digest-pinned Maven image),
-   and refuses to emit an artifact whose digest does not match the manifest. Verified jars land in `artifacts/` (gitignored).
-4. The verified jar is copied into the server's `plugins/` directory and the
-   server is restarted from the panel.
+   and refuses to emit an artifact whose digest does not match the manifest.
+   Verified jars land in `artifacts/` (gitignored).
+4. `automation/install-plugins.sh --apply` installs the verified jar and
+   restarts a running server.
+
 The former Awepeeps Whitelist Gate is retired from the recommended setup. Its
 old config template remains only as a recovery reference for older installations.
 New players are approved manually through the console; see

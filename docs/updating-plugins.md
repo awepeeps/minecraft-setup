@@ -13,18 +13,18 @@ of the jar. Never install a floating `latest`; never invent a hash — measure i
    ```
 3. Update the entry in `plugins/plugins.list`:
    `name|source|version|url|sha256` — version, URL and digest together.
-4. Verify, then install:
+4. Check the plan, then install:
    ```bash
-   SERVER_DIR=/srv/minecraft/instances/<instance-data> DRY_RUN=1 \
-     bash automation/install-plugins.sh
-   SERVER_DIR=/srv/minecraft/instances/<instance-data> \
-     bash automation/install-plugins.sh
+   export SERVER_DIR=/srv/minecraft/instances/<instance-data>
+   bash automation/install-plugins.sh           # dry run
+   bash automation/install-plugins.sh --apply
    ```
    `install-plugins.sh` refuses a jar whose bytes do not match the pin, and
-   rejects a URL that is not `https` (or `localhost` for the tests).
+   rejects a URL that is not `https` (or `localhost` for the tests). With the
+   server running it needs zero players, takes a backup and restarts the
+   instance itself (see [bootstrap.md](bootstrap.md#8-install-the-pinned-plugins)).
 5. Keep both Via plugins (ViaVersion and ViaBackwards) at matching versions.
-6. Restart from the panel and check the console for load errors and the reported
-   version.
+6. Check the console for load errors and the reported version.
 
 ## Awepeeps plugins (built from a pinned source commit)
 
@@ -50,10 +50,9 @@ manifest.
    **fails** if the jar does not match the digest in `plugins/plugins.list`. A
    mismatch usually means the manifest digest still needs updating; update it to
    the measured value and re-run so the pin is self-consistent.
-4. Copy the verified jar from `artifacts/` into
-   `<instance-data>/plugins/` (the artifact name is `Name-version.jar`;
-   ChestCleaner's plugin folder is `ChestCleaner`).
-5. Restart from the panel and check the console.
+4. Install it with `automation/install-plugins.sh --apply` (as above). The
+   installer takes the jar with the pinned digest from `artifacts/`.
+5. Check the console for load errors.
 
 A merged plugin PR alone does not change a running server. The chain is:
 
