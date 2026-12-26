@@ -6,13 +6,15 @@
 # Bind these to the LAN/VPN only; never publish them to the internet.
 # The daemon gets docker.sock so Minecraft instances can be Docker-isolated.
 #
-# TODO: pin both images by digest for reproducible rebuilds.
+# Both images are pinned by digest, so `docker compose up` cannot silently move to
+# another panel build. To move a pin, pull on purpose, read the new digest, update
+# this file and recreate the containers when no players are online:
 #   docker pull githubyumao/mcsmanager-web:latest
 #   docker inspect --format '{{index .RepoDigests 0}}' githubyumao/mcsmanager-web:latest
 
 services:
   web:
-    image: githubyumao/mcsmanager-web:latest
+    image: githubyumao/mcsmanager-web@sha256:e7330f671b9bf40c8e12412f93fca522aa7361eaee2a9bb9f509fc43a1c560ee
     container_name: mcsm-web
     restart: unless-stopped
     ports:
@@ -23,7 +25,7 @@ services:
       - ./data/web/logs:/opt/mcsmanager/web/logs
 
   daemon:
-    image: githubyumao/mcsmanager-daemon:latest
+    image: githubyumao/mcsmanager-daemon@sha256:d29f27dc6a6d05d53e573306ecd6a04605e19d0c253ef988322969f9805e90a1
     container_name: mcsm-daemon
     restart: unless-stopped
     ports:
