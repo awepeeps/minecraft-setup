@@ -57,7 +57,7 @@ jobs:
       - name: Install pinned tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: Install the hook shims and fetch the shared config
-        # `install` is what fetches the public `hooks-v4` tag into
+        # `install` is what fetches the public `hooks-v5` tag into
         # `.git/info/lefthook-remotes`; `validate` alone silently skips remotes.
         run: lefthook install
       - name: Assert the shared jobs merged
