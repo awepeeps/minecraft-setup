@@ -91,10 +91,6 @@ hook-pre-push:
 # Fast subset for pre-push (C7.10), under 30 seconds.
 pre-push-check: fmt-check lint
 
-# Refresh locked dependencies when a manifest changed (post-checkout, post-merge).
-deps-refresh:
-    bun scripts/deps-refresh.ts mise.toml
-
 # Owner job `owner-public-data`: this is a public repository, so the scan runs.
 public-data-staged:
     bun scripts/public-data.ts --staged
