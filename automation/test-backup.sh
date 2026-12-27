@@ -71,7 +71,8 @@ fi
 SH
 chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH" SERVER_DIR="$tmp/server" CONTAINER=minecraft BACKUP_ROOT="$tmp/backups" STATE_DIR="$tmp/state" CALLS="$tmp/calls" SAVE_OFF="$tmp/off" SAVE_ON="$tmp/on" SAVE_ON_RETRY_DELAY=0
-run() { sleep 1; rm -f "$SAVE_OFF" "$SAVE_ON"; : > "$CALLS"; env "$@" bash "$root/automation/backup.sh" >/dev/null || { cat "$tmp/error" 2>/dev/null; return 1; } }
+# Archive names have one-second resolution: wait only while this second is taken.
+run() { while compgen -G "$BACKUP_ROOT/*/world-$(TZ="${BACKUP_TIMEZONE:-UTC}" date +%Y%m%d-%H%M%S).tar.gz" >/dev/null; do sleep 0.05; done; rm -f "$SAVE_OFF" "$SAVE_ON"; : > "$CALLS"; env "$@" bash "$root/automation/backup.sh" >/dev/null || { cat "$tmp/error" 2>/dev/null; return 1; } }
 export root tmp
 export -f run
 check() { name="$1"; shift; if "$@"; then echo "ok - $name"; else echo "not ok - $name"; exit 1; fi; }
