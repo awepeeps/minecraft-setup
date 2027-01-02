@@ -79,6 +79,12 @@ do not overlap batches. Poll both status commands until the queue is idle again.
 Bound each scheduled service to 900 seconds. If it times out or BlueMap reports a
 render failure, record the failure and leave the map frozen for the next batch.
 
+`automation/bluemap-batch.sh` does all of this: `--freeze-only` freezes the maps
+in `BLUEMAP_MAPS` once, and `--apply` renders one batch. It leaves a busy queue
+alone, holds the lifecycle lock, and freezes the maps again after any failure or
+timeout (`BLUEMAP_QUEUE_TIMEOUT`, 900 seconds by default). Set `BLUEMAP_BATCH=1`
+to let `automation/backup-scheduled.sh` run a batch before each backup.
+
 Use a host-side systemd user timer, with `Persistent=false`, to invoke the native
 commands through the server's existing authenticated console or RCON path. For a
 disposable test world, schedule hourly at minute 10 (`OnCalendar=*-*-* *:10:00`).

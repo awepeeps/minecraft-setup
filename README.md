@@ -85,9 +85,9 @@ bash automation/run-tests.sh
 ```
 
 This runs `bash -n`, the mock suites (backup, install-plugins, daily-reset,
-whitelist-check, bluemap-spawn-view, maintenance, snapshot, season-end) without
-Docker or network, and is the same set CI runs alongside `shellcheck`, YAML
-validation, and a secret scan.
+whitelist-check, bluemap-spawn-view, bluemap-batch, upgrade-check, maintenance,
+snapshot, season-end) without Docker or network, and is the same set CI runs
+alongside `shellcheck`, YAML validation, and a secret scan.
 
 ## Contribution workflow
 
