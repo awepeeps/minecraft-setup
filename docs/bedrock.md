@@ -36,9 +36,9 @@ whitelist. If Bedrock players cannot chat, check Geyser's secure-chat guidance
 and the server setting before anything else.
 
 `Connection throttled`: the server refuses a second connection from the same IP
-within 4 seconds, which two Java players in one home can hit. Bedrock players do
-not hit it here, because Geyser connects from `127.0.0.1`, which is exempt. On a
-private, whitelisted server you can set `settings.connection-throttle: -1` in `bukkit.yml`.
+within 4 seconds. Geyser passes on each Bedrock player's own address, so a Java
+and a Bedrock player in one home can hit it together. On a private, whitelisted
+server you can set `settings.connection-throttle: -1` in `bukkit.yml`.
 This removes a limit on rapid connections, so keep the default on a public server.
 
 Quick cross-check from the server console:
