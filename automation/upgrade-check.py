@@ -49,7 +49,7 @@ def paper_lines(minecraft):
     """Newest build of the current version and of every newer supported one."""
     supported = [item['version']['id'] for item in fetch(PAPER)['versions']
                  if VERSION.fullmatch(item['version']['id'])
-                 and item['version'].get('support', {}).get('status') == 'SUPPORTED']
+                 and (item['version'].get('support') or {}).get('status') == 'SUPPORTED']
     lines = []
     if minecraft not in supported:
         lines.append(f'Paper {minecraft}: NOT SUPPORTED upstream')

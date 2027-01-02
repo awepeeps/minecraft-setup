@@ -10,6 +10,7 @@ cat > "$tmp/bin/docker" <<'SH'
 #!/bin/bash
 printf '%s\n' "$*" >> "$CALLS"
 if [[ "$1 $2" == 'inspect --format' ]]; then
+  [[ "${INSPECT_HANG:-0}" == 0 ]] || exec sleep 20
   case "$3" in *Mounts*) echo "bind $SERVER_DIR /data";; *Running*) echo true;; esac
   exit 0
 fi
@@ -19,6 +20,8 @@ if [[ "$1 $2 $3" == 'exec minecraft rcon-cli' ]]; then
     'bluemap freeze '*)
       map="${4#bluemap freeze }"
       [[ "${FREEZE_FAIL:-}" != "$map" ]] || exit 1
+      # Freezes work until the updates are queued, then RCON stops answering.
+      if [[ "${REFREEZE_FAIL:-0}" == 1 ]] && grep -q 'bluemap update' "$CALLS"; then exit 1; fi
       echo "Map $map is now frozen and will no longer automatically update";;
     'bluemap update '*)
       map="${4#bluemap update }"
@@ -87,6 +90,8 @@ check update_without_initiation_ack_fails bash -c 'export UPDATE_ACK_SHAPE=per-m
 check update_ack_failure_freezes_cancels_partial_batch bash -c 'rm -f "$PENDING_FILE"; ! run UPDATE_RCON_FAIL=world_the_nether && [[ $(grep -c "bluemap update" "$CALLS") == 2 ]] && [[ $(grep -c "bluemap freeze" "$CALLS") -ge 6 ]]'
 check malformed_ack_refuses_completion bash -c '! run UPDATE_FAIL=world && [[ $(grep -c "bluemap update" "$CALLS") == 1 ]] && [[ $(grep -c "bluemap freeze" "$CALLS") -ge 4 ]]'
 check queue_timeout_freezes_all bash -c '! run TASKS_PENDING=99 BLUEMAP_QUEUE_TIMEOUT=1 && grep -q "did not empty" "$tmp/err" && [[ $(grep -c "bluemap freeze" "$CALLS") -ge 6 ]]'
+check unconfirmed_cleanup_freeze_is_reported bash -c '! run REFREEZE_FAIL=1 TASKS_PENDING=99 BLUEMAP_QUEUE_TIMEOUT=1 && [[ $(grep -c "may still be rendering" "$tmp/err") == 3 ]]'
+check stuck_docker_inspect_is_bounded bash -c '! run INSPECT_HANG=1 RCON_CALL_TIMEOUT=1 && grep -q "could not inspect" "$tmp/err"'
 check initial_busy_preserves_queue bash -c '! run TASKS_INITIAL_BUSY=1 && [[ $(grep -c "bluemap tasks" "$CALLS") == 1 ]] && ! grep -q "bluemap freeze\|bluemap update\|save-all flush" "$CALLS"'
 check initial_queue_error_preserves_state bash -c '! run TASKS_INITIAL_FAIL=1 && [[ $(grep -c "bluemap tasks" "$CALLS") == 1 ]] && ! grep -q "bluemap freeze\|bluemap update\|save-all flush" "$CALLS"'
 check post_enqueue_queue_error_freezes_batch bash -c '! run TASKS_POLL_FAIL=1 && [[ $(grep -c "bluemap update" "$CALLS") == 3 ]] && [[ $(grep -c "bluemap freeze" "$CALLS") -ge 6 ]]'

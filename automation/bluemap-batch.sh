@@ -4,8 +4,9 @@
 #   bash automation/bluemap-batch.sh --freeze-only   # freeze every configured map
 #   bash automation/bluemap-batch.sh --apply         # freeze, flush, update, wait for idle
 #
-# A failed batch leaves every map frozen for the next one. Live player and marker
-# layers keep updating. See docs/bluemap.md for the schedule.
+# --apply refuses to start while the render queue is busy; --freeze-only cancels
+# queued terrain work. A batch that fails after it started freezes the maps again and
+# names every map it could not confirm. Live player and marker layers keep updating. See docs/bluemap.md for the schedule.
 set -euo pipefail
 umask 077
 
@@ -67,16 +68,18 @@ exec 9>>"$lockfile"
 [[ -f "$lockfile" && ! -L "$lockfile" && "$(stat -c %h -- "$lockfile")" == 1 ]] || die 'lifecycle lock changed or is hard-linked'
 flock -n 9 || die 'another lifecycle job (reset, backup or BlueMap batch) is running'
 
-mounts="$(docker inspect --format '{{range .Mounts}}{{println .Type .Source .Destination}}{{end}}' "$CONTAINER")" \
+# Every Docker call is bounded, so a stuck daemon cannot hold the lifecycle lock.
+bounded() { timeout --signal=TERM --kill-after="${RCON_KILL_AFTER}s" "${RCON_CALL_TIMEOUT}s" "$@"; }
+
+mounts="$(bounded docker inspect --format '{{range .Mounts}}{{println .Type .Source .Destination}}{{end}}' "$CONTAINER")" \
   || die 'could not inspect Docker container'
 grep -Fqx -- "bind $server_dir $DATA_DEST" <<<"$mounts" \
   || die 'container bind mount does not exactly match SERVER_DIR and DATA_DEST'
-running="$(docker inspect --format '{{.State.Running}}' "$CONTAINER")" || die 'could not read Docker container state'
+running="$(bounded docker inspect --format '{{.State.Running}}' "$CONTAINER")" || die 'could not read Docker container state'
 [[ "$running" == true ]] || die 'Minecraft container is not running'
 
 rcon() {
-  timeout --signal=TERM --kill-after="${RCON_KILL_AFTER}s" "${RCON_CALL_TIMEOUT}s" \
-    docker exec "$CONTAINER" rcon-cli "$@"
+  bounded docker exec "$CONTAINER" rcon-cli "$@"
 }
 
 clean_output() {
@@ -85,13 +88,16 @@ clean_output() {
   sed -E $'s/\\x1B\\[[0-9;]*[[:alpha:]]//g; s/§[0-9A-FK-ORa-fk-orxX]//g; s/\\r//g'
 }
 
+freeze_map() {  # succeeds only when BlueMap confirms it
+  local output
+  output="$(rcon "bluemap freeze $1" 2>/dev/null | clean_output)" || return 1
+  grep -Fq 'will no longer automatically update' <<<"$output"
+}
+
 freeze_maps() {
-  local map_id output
+  local map_id
   for map_id in "${map_ids[@]}"; do
-    output="$(rcon "bluemap freeze $map_id" 2>/dev/null | clean_output)" \
-      || die 'BlueMap freeze command failed'
-    grep -Fq 'will no longer automatically update' <<<"$output" \
-      || die 'BlueMap did not confirm that a map was frozen'
+    freeze_map "$map_id" || die "BlueMap did not confirm that map $map_id was frozen"
   done
   log 'all configured terrain maps are frozen; live player and marker layers remain enabled'
 }
@@ -103,8 +109,7 @@ batch_cleanup() {
     # Do not leave earlier map tasks running if a later enqueue or status call
     # fails. Freeze cancels queued render work and keeps automatic updates off.
     for map_id in "${map_ids[@]}"; do
-      timeout --signal=TERM --kill-after="${RCON_KILL_AFTER}s" "${RCON_CALL_TIMEOUT}s" \
-        docker exec "$CONTAINER" rcon-cli "bluemap freeze $map_id" >/dev/null 2>&1 || true
+      freeze_map "$map_id" || printf 'bluemap-batch: WARNING: map %s may still be rendering; run: bluemap freeze %s\n' "$map_id" "$map_id" >&2
     done
   fi
   exit "$rc"

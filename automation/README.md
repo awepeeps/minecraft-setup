@@ -23,7 +23,7 @@ without Docker, network, or a live server.
 | `build-spawn-kit.sh` | Builds spawn-kit (test-only) from its pinned commit and verifies the jar. |
 | `daily-reset.sh` | Guarded, date-limited world reset for a disposable test world, run by hand under the lifecycle lock. See `../docs/world-reset.md`. |
 | `bluemap-spawn-view.py` | Points each BlueMap map at the fresh world spawn and enforces the inhabited-time policy after a reset (`--check` reports, `--apply` edits atomically). Reads `world/level.dat` (gzip NBT) and fails closed. See `../docs/bluemap.md`. |
-| `bluemap-batch.sh` | Freezes the BlueMap maps (`--freeze-only`) or renders one bounded batch of changed terrain (`--apply`) under the lifecycle lock. Any failure leaves the maps frozen. See `../docs/bluemap.md`. |
+| `bluemap-batch.sh` | Freezes the BlueMap maps (`--freeze-only`) or renders one bounded batch of changed terrain (`--apply`) under the lifecycle lock. A busy render queue is left alone; a batch that fails after it started freezes the maps again and warns about any it could not confirm. See `../docs/bluemap.md`. |
 | `upgrade-check.py` | Read-only report for the weekly upgrade window: the pinned plugin versions and your Minecraft version against the newest upstream releases. Needs network; never downloads a jar or changes a pin. |
 | `whitelist-check.sh` | Read-only verify that the mounted `server.properties` still enforces `white-list`/`enforce-whitelist`. Fails closed (exit 1 when off, 2 on bad input). See `../docs/whitelist.md`. |
 | `mcsm-start.js` | Reopens a saved MCSManager instance through the panel's own lifecycle API (used by the reset and the installer). Never prints config values. |
