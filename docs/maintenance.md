@@ -56,8 +56,10 @@ Pick one quiet hour each week for Paper and plugin updates. A person runs it;
 nothing schedules it.
 
 1. Run `automation/maintenance-report.sh` with `SERVER_DIR` set (and
-   `PLUGIN_MANIFEST` if you use your own manifest), and compare the pins in
-   `plugins/plugins.list` with the newest upstream releases.
+   `PLUGIN_MANIFEST` if you use your own manifest), then
+   `python3 automation/upgrade-check.py <minecraft-version>` to compare the pins
+   with the newest upstream releases. Read the release notes before you change a
+   pin: a listed release may not support your Paper version yet.
 2. Take a backup and check it with `automation/backup-verify.sh`.
 3. Try a new Minecraft version on a disposable copy first. For plugin-only
    updates, follow [updating-plugins.md](updating-plugins.md).

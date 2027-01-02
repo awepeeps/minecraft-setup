@@ -4,8 +4,12 @@
 #   4) stamp the season README with the end date
 # Run once at season close. The archive .tar.gz is deliberately gitignored —
 # world archives and raw runtime config stay in private local backup storage.
+#
+#   bash automation/season-end.sh --check   # validate everything, change nothing
+#   bash automation/season-end.sh
 set -euo pipefail
 umask 077
+[[ $# == 0 || ( $# == 1 && "$1" == --check ) ]] || { echo 'season-end: usage: season-end.sh [--check]' >&2; exit 2; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="${REPO_DIR:-$(cd "$HERE/.." && pwd)}"
@@ -41,13 +45,20 @@ while [[ "$walk" != / ]]; do
   walk="$(dirname -- "$walk")"
 done
 [[ ! -L "$STATE_DIR" ]] || { echo 'season-end: unsafe state directory' >&2; exit 2; }
-mkdir -- "$STATE_DIR" 2>/dev/null || [[ -d "$STATE_DIR" && ! -L "$STATE_DIR" ]] || { echo 'season-end: cannot create safe state directory' >&2; exit 2; }
-chmod 700 "$STATE_DIR"
 lockfile="$STATE_DIR/lifecycle.lock"
 [[ ! -L "$lockfile" ]] || { echo 'season-end: lifecycle lock must not be a symlink' >&2; exit 2; }
 if [[ -e "$lockfile" ]]; then
   [[ -f "$lockfile" && "$(stat -c %h -- "$lockfile")" == 1 ]] || { echo 'season-end: unsafe lifecycle lock' >&2; exit 2; }
 fi
+if [[ "${1:-}" == --check ]]; then
+  [[ -f "$SERVER_DIR/server.properties" ]] || { echo 'season-end: SERVER_DIR has no server.properties' >&2; exit 2; }
+  grep -q '^| End date |' "$SEASON_DIR/README.md" || { echo 'season-end: end-date field missing in the season record' >&2; exit 2; }
+  printf 'season-end: check ok, nothing changed\n  season  %s/%s\n  server  %s\n  backups %s\n  lock    %s\n' \
+    "$SERVER_SLUG" "$SEASON_SLUG" "$SERVER_DIR" "$BACKUP_ROOT" "$lockfile"
+  exit 0
+fi
+mkdir -- "$STATE_DIR" 2>/dev/null || [[ -d "$STATE_DIR" && ! -L "$STATE_DIR" ]] || { echo 'season-end: cannot create safe state directory' >&2; exit 2; }
+chmod 700 "$STATE_DIR"
 exec 9>>"$lockfile"
 [[ -f "$lockfile" && ! -L "$lockfile" && "$(stat -c %h -- "$lockfile")" == 1 ]] || { echo 'season-end: unsafe lifecycle lock' >&2; exit 2; }
 chmod 600 "$lockfile"

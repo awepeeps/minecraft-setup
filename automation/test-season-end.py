@@ -50,8 +50,8 @@ exit 0
                         BACKUP_ROOT=str(self.backups), STATE_DIR=str(self.state),
                         BACKUP_CALLS=str(root / 'backup-calls'), SERVER_SLUG='survival', SEASON_SLUG='test')
 
-    def run_script(self):
-        return subprocess.run(['bash', str(self.automation / 'season-end.sh')],
+    def run_script(self, *args):
+        return subprocess.run(['bash', str(self.automation / 'season-end.sh'), *args],
                               env=self.env, capture_output=True, text=True, timeout=10)
 
     def test_archive_is_private_outside_git_and_never_overwritten(self):
@@ -64,6 +64,23 @@ exit 0
         archive.write_bytes(b'preserve')
         self.assertNotEqual(self.run_script().returncode, 0)
         self.assertEqual(archive.read_bytes(), b'preserve')
+
+    def test_check_validates_and_changes_nothing(self):
+        self.assertIn('server.properties', self.run_script('--check').stderr)
+        (self.server / 'server.properties').touch()
+        result = self.run_script('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.state / 'lifecycle.lock'), result.stdout)
+        self.assertFalse(self.state.exists())
+        self.assertFalse(self.backups.exists())
+        self.assertFalse(Path(self.env['BACKUP_CALLS']).exists())
+        self.assertIn('pending', (self.season / 'README.md').read_text())
+        (self.season / 'README.md').write_text('no date field\n')
+        self.assertNotEqual(self.run_script('--check').returncode, 0)
+
+    def test_unknown_argument_is_refused_before_backup(self):
+        self.assertIn('usage', self.run_script('--chekc').stderr)
+        self.assertFalse(Path(self.env['BACKUP_CALLS']).exists())
 
     def test_traversal_slug_is_rejected_before_backup(self):
         self.env['SEASON_SLUG'] = '../../escape'

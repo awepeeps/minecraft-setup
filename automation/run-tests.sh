@@ -40,6 +40,8 @@ run python3 "$HERE/test-maintenance-status.py"
 run python3 "$HERE/test-snapshot-policy.py"
 run python3 "$HERE/test-season-end.py"
 run python3 "$HERE/test-bluemap-spawn-view.py"
+run bash "$HERE/test-bluemap-batch.sh"
+run python3 "$HERE/test-upgrade-check.py"
 
 for i in "${!pids[@]}"; do
   wait "${pids[$i]}" || status=1
