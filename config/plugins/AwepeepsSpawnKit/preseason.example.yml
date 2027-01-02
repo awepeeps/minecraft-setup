@@ -7,6 +7,16 @@
 # the configured timezone; replace the placeholder dates before use and keep
 # them inside the disposable test window. Never infer permission to erase a live
 # world from this file.
+# The protected spawn area ignores the dates below. Setting it to
+# false stops the protection but leaves the blocks already built.
+spawn-zone:
+  enabled: true
+  core-depth: 3
+  clear-height: 3
+  margin: 1
+  beds: 1
+  chests: 1
+  manage-spawn-radius: true
 spawn-kit:
   enabled: true
   starts-on: "TODO-YYYY-MM-DD"
@@ -14,12 +24,22 @@ spawn-kit:
   timezone: "TODO/Timezone"
   # The plugin loads the chunks it needs with its own chunk tickets; the reset
   # does not force-load a spawn area. See docs/world-reset.md.
-  search-radius: 32
   spawn-marker:
     enabled: true
     name: "World Spawn"
   house:
     enabled: true
+    furnishings:
+      anvil: true
+      furnace: true
+      lodestone: true
+      crafting-table: true
+      exterior-banners: true
+      exterior-torches: true
+      banners:
+        left: WHITE
+        right: RED
+      extras: []
     chest:
       enabled: true
       items:

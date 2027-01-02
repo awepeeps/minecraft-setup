@@ -15,6 +15,9 @@ behind a reverse proxy with TLS) until you have decided to expose it.
   can see the whole stored map). These are template values; confirm the exact key
   names against your BlueMap version's generated file (**TODO** — see
   `config/plugins/BlueMap/webapp.conf.template`).
+- `use-cookies: false` stops the viewer from saving settings in the browser. With
+  it on, returning visitors keep their old draw distance after you change the
+  defaults. The trade-off is that a visitor's own settings last for one visit.
 - `max-zoom-distance: 5000` limits how far the 3D viewer can zoom out. It does
   not change Minecraft chunk delivery.
 - Resolve the generated `webapp.conf` placeholders (`${webroot}`, `${logfile}`)
@@ -50,7 +53,9 @@ chunks. The hires web-viewer draw cap below (160 blocks) still matches it.
 
 This is a **map-render threshold**, not an exact record of what a client saw:
 nearby time can qualify a chunk, while client visibility and render timing are
-separate. Changing it requires a map re-render. See the
+separate. After lowering it, run `/bluemap reload` and then
+`/bluemap force-update <map-id>` once for each map: a normal update skips chunks
+that have not changed, so newly qualifying terrain would stay blank. See the
 [official map configuration reference](https://bluemap.bluecolored.de/wiki/configs/Maps.html).
 
 ## Scheduled terrain batches
@@ -72,8 +77,8 @@ update gate: relying on the periodic full-update interval alone would leave its
 region watcher active.
 
 A batch runs the native `/bluemap update <map-id>` command once for each map.
-This updates changed terrain and saves the world first. Do not substitute
-`force-update`, which redraws even unchanged terrain. Before starting a batch,
+This updates changed terrain and saves the world first. Do not schedule
+`force-update` instead, which redraws even unchanged terrain. Before starting a batch,
 check `/bluemap` and `/bluemap tasks`; run only when the render queue is idle and
 do not overlap batches. Poll both status commands until the queue is idle again.
 Bound each scheduled service to 900 seconds. If it times out or BlueMap reports a

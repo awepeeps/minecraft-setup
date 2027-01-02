@@ -35,6 +35,12 @@ enforcement for Java clients too; it does not weaken authentication or the
 whitelist. If Bedrock players cannot chat, check Geyser's secure-chat guidance
 and the server setting before anything else.
 
+`Connection throttled`: the server refuses a second connection from the same IP
+within 4 seconds. Geyser passes on each Bedrock player's own address, so a Java
+and a Bedrock player in one home can hit it together. On a private, whitelisted
+server you can set `settings.connection-throttle: -1` in `bukkit.yml`.
+This removes a limit on rapid connections, so keep the default on a public server.
+
 Quick cross-check from the server console:
 
 ```text
@@ -107,26 +113,32 @@ this guide does.
 
 ## 5. NetherNet (Bedrock 26.40+ transport)
 
-Bedrock 26.60 (planned 2026-10-27) removes RakNet, so a current Geyser build
+Bedrock 26.60 (released 2026-10-27) removes RakNet, so a current Geyser build
 serves **NetherNet** alongside it. The keys are in
 `config/plugins/Geyser/config.yml.template`; merge them into the generated
 `<instance-data>/plugins/Geyser-Spigot/config.yml`.
 
 - `bedrock.transport: both` — RakNet stays for older clients; NetherNet serves
-  26.40+ clients. Use `raknet` to disable NetherNet, or `nethernet` once every
-  client is on 26.40+.
+  26.40+ clients. Use `nethernet` once every client is on 26.40+. There is no
+  RakNet-only setting any more: newer Geyser 2.12.1 builds turn `raknet` into
+  `nethernet`.
 - `bedrock.webrtc-port: 19133` — the single NetherNet media (WebRTC) port. Under
   `transport: both` it must differ from the RakNet port (`19132`) or NetherNet
   refuses to start.
 - `bedrock.signaling.mode: builtin` — Geyser serves NetherNet's HTTP signaling
   itself on **TCP 19132**; `GET /v1/join` returns the server-info JSON.
-- `bedrock.signaling.advertise-addresses` — **every** address players
-  reach NetherNet on, suffixed with the media port (for example a list such as
-  `["<lan-ip>:19133", "<public-ip>:19133"]`). Never the container's internal
-  address, and never just one candidate: a client handed an address it cannot
-  reach fails to connect. Geyser only falls back to the address it bound (or,
-  bound to `0.0.0.0`, every local address) while this list is empty, so an empty
-  list is only correct when every player reaches Geyser's own bound address.
+- `bedrock.signaling.advertise-addresses` — keep it **empty** when players join
+  over the internet. Geyser then sends the machine's own addresses plus the public
+  one found by `bedrock.signaling.stun-discovery` (on by default), and looks it up
+  again at every start or `/geyser reload`. Do not write a public IP here: when it
+  changes, players get a dead address and fail with `no network path`.
+  In a Docker bridge network the machine's own address is the container's, so LAN
+  players connect through the public address, which needs a router that supports
+  hairpin NAT. If yours does not, or players join over a VPN, list every address
+  they use, suffixed with the media port (for example
+  `["<lan-ip>:19133", "<public-hostname>:19133"]`). A filled list turns the
+  automatic public address off. Never list the container's internal address. A
+  host name is looked up only when signaling starts.
 
 This is the Geyser 2.12.1 path. Earlier NetherNet-capable builds used
 `bedrock.signaling.builtin.advertise-addresses`, and 2.12.1 moves the value on
@@ -164,9 +176,9 @@ curl http://<host>:19132/v1/join   # server-info JSON
 Geyser logs `Built-in signaling started on http://0.0.0.0:19132, with NetherNet
 on UDP port 19133` when both transports start.
 
-Rollback: restore `transport: raknet`, `webrtc-port: 0`, and an empty
-`advertise-addresses`, then restart; the published ports and firewall rules can
-stay inert.
+Rollback: NetherNet cannot be turned off in a current Geyser build. Restore your
+saved copy of the Geyser config and restart; with `transport: both`, older clients
+still join over RakNet.
 
 ## Test checklist
 

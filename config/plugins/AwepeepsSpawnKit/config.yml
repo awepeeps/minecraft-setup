@@ -8,17 +8,37 @@
 #
 # Dates are inclusive in the configured timezone. An empty starts-on/expires-on
 # disables issuance.
+# The plugin builds and protects a spawn area unless spawn-zone.enabled is false,
+# so leaving this section out does not disable it.
+spawn-zone:
+  enabled: false
+  core-depth: 3
+  clear-height: 3
+  margin: 1
+  beds: 1
+  chests: 1
+  manage-spawn-radius: true
 spawn-kit:
   enabled: false
   starts-on: ""
   expires-on: ""
   timezone: ""
-  search-radius: 16
   spawn-marker:
     enabled: false
     name: "World Spawn"
   house:
     enabled: false
+    furnishings:
+      anvil: true
+      furnace: true
+      lodestone: true
+      crafting-table: true
+      exterior-banners: true
+      exterior-torches: true
+      banners:
+        left: WHITE
+        right: RED
+      extras: []
     chest:
       enabled: false
       items: []
