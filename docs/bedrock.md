@@ -35,9 +35,10 @@ enforcement for Java clients too; it does not weaken authentication or the
 whitelist. If Bedrock players cannot chat, check Geyser's secure-chat guidance
 and the server setting before anything else.
 
-`Connection throttled`: Bukkit refuses a second login from the same IP within 4
-seconds, which a home with a Java and a Bedrock player can hit. On a private,
-whitelisted server you can set `settings.connection-throttle: -1` in `bukkit.yml`.
+`Connection throttled`: the server refuses a second connection from the same IP
+within 4 seconds, which two Java players in one home can hit. Bedrock players do
+not hit it here, because Geyser connects from `127.0.0.1`, which is exempt. On a
+private, whitelisted server you can set `settings.connection-throttle: -1` in `bukkit.yml`.
 This removes a limit on rapid connections, so keep the default on a public server.
 
 Quick cross-check from the server console:
@@ -118,8 +119,9 @@ serves **NetherNet** alongside it. The keys are in
 `<instance-data>/plugins/Geyser-Spigot/config.yml`.
 
 - `bedrock.transport: both` — RakNet stays for older clients; NetherNet serves
-  26.40+ clients. Use `raknet` to disable NetherNet, or `nethernet` once every
-  client is on 26.40+.
+  26.40+ clients. Use `nethernet` once every client is on 26.40+. There is no
+  RakNet-only setting any more: newer Geyser 2.12.1 builds turn `raknet` into
+  `nethernet`.
 - `bedrock.webrtc-port: 19133` — the single NetherNet media (WebRTC) port. Under
   `transport: both` it must differ from the RakNet port (`19132`) or NetherNet
   refuses to start.
@@ -174,9 +176,9 @@ curl http://<host>:19132/v1/join   # server-info JSON
 Geyser logs `Built-in signaling started on http://0.0.0.0:19132, with NetherNet
 on UDP port 19133` when both transports start.
 
-Rollback: restore `transport: raknet`, `webrtc-port: 0`, and an empty
-`advertise-addresses`, then restart; the published ports and firewall rules can
-stay inert.
+Rollback: NetherNet cannot be turned off in a current Geyser build. Restore your
+saved copy of the Geyser config and restart; with `transport: both`, older clients
+still join over RakNet.
 
 ## Test checklist
 

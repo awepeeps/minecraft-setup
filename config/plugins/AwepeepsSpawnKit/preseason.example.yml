@@ -7,7 +7,8 @@
 # the configured timezone; replace the placeholder dates before use and keep
 # them inside the disposable test window. Never infer permission to erase a live
 # world from this file.
-# The protected spawn area ignores the dates below. Set it to false to remove it.
+# The protected spawn area ignores the dates below. Setting it to
+# false stops the protection but leaves the blocks already built.
 spawn-zone:
   enabled: true
   core-depth: 3

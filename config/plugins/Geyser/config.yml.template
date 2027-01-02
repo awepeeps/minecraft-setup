@@ -7,7 +7,7 @@
 # rejected or silently defaulted.
 #
 # TODO: confirm every key name and the full generated file against your pinned
-# Geyser version (https://geysermc.org/wiki/geyser/configuration/). The values
+# Geyser version (https://geysermc.org/wiki/geyser/setup/). The values
 # below are the ones that matter for a whitelist-only, Floodgate-backed server,
 # and the NetherNet keys below use the Geyser 2.12.1 layout. Earlier
 # NetherNet-capable builds kept `advertise-addresses` under
